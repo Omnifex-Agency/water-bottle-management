@@ -10,6 +10,8 @@ The jar size is fixed. **The vendor decides almost everything else:** price, pay
 
 > **Status:** planning. There is no app code yet. The pictures below are sample screens, and all names and numbers in them are made up.
 
+Tap any picture to see it bigger.
+
 **Go to:** [Customer app](#customer-app) · [Vendor app](#vendor-app) · [Rider app](#rider-app) · [How it works](#how-it-works) · [Vendor settings](#what-the-vendor-can-change) · [Build order](#build-order) · [All documents](#all-documents)
 
 ## Two kinds of orders
@@ -26,14 +28,14 @@ The customer sees the next delivery, the jars they hold, their deposit and their
 
 <table>
   <tr>
-    <td align="center" width="33%"><img src="docs/screens/customer-board.png" alt="Customer board: next delivery of 2 jars with skip, change and pause buttons" width="260"><br><b>My board</b><br>Skip, change or pause</td>
-    <td align="center" width="33%"><img src="docs/screens/customer-change.png" alt="Changing the next delivery to 6 jars, with a button to ask the vendor" width="260"><br><b>Change the jars</b><br>A big change needs the vendor's OK</td>
-    <td align="center" width="33%"><img src="docs/screens/customer-board-hindi.png" alt="The same customer board in Hindi" width="260"><br><b>In Hindi</b><br>One tap to switch</td>
+    <td align="center" valign="top" width="33%"><img src="docs/screens/customer-board.png" alt="Customer board: next delivery of 2 jars with skip, change and pause buttons" width="260"><br><b>My board</b><br>Skip, change or pause</td>
+    <td align="center" valign="top" width="33%"><img src="docs/screens/customer-change.png" alt="Changing the next delivery to 6 jars, with a button to ask the vendor" width="260"><br><b>Change the jars</b><br>A big change needs the vendor's OK</td>
+    <td align="center" valign="top" width="33%"><img src="docs/screens/customer-board-hindi.png" alt="The same customer board in Hindi" width="260"><br><b>In Hindi</b><br>One tap to switch</td>
   </tr>
   <tr>
-    <td align="center"><img src="docs/screens/customer-pay.png" alt="December bill of 520 rupees with the vendor's UPI details" width="260"><br><b>Pay the bill</b><br>Money goes straight to the vendor</td>
-    <td align="center"><img src="docs/screens/customer-paid.png" alt="Payment marked as being checked by the vendor" width="260"><br><b>Being checked</b><br>The vendor confirms each UPI payment</td>
-    <td align="center"><img src="docs/screens/customer-event.png" alt="Quote for 100 jars with deposit, advance and refund steps" width="260"><br><b>Event quote</b><br>Refund rules shown before paying</td>
+    <td align="center" valign="top"><img src="docs/screens/customer-pay.png" alt="December bill of 520 rupees with the vendor's UPI details" width="260"><br><b>Pay the bill</b><br>Money goes straight to the vendor</td>
+    <td align="center" valign="top"><img src="docs/screens/customer-paid.png" alt="Payment marked as being checked by the vendor" width="260"><br><b>Being checked</b><br>The vendor confirms each UPI payment</td>
+    <td align="center" valign="top"><img src="docs/screens/customer-event.png" alt="Quote for 100 jars with deposit, advance and refund steps" width="260"><br><b>Event quote</b><br>Refund rules shown before paying</td>
   </tr>
 </table>
 
@@ -45,12 +47,12 @@ The vendor runs the whole business here, and sees the main numbers first.
 
 <table>
   <tr>
-    <td align="center" width="50%"><img src="docs/screens/vendor-today.png" alt="Vendor board for today: 41 of 58 jars delivered, and a list of things that need the vendor" width="300"><br><b>Today</b><br>Deliveries, money, and what needs you</td>
-    <td align="center" width="50%"><img src="docs/screens/vendor-month.png" alt="Vendor board for the month with ten KPIs" width="300"><br><b>This month</b><br>The main KPIs on one screen</td>
+    <td align="center" valign="top" width="50%"><img src="docs/screens/vendor-today.png" alt="Vendor board for today: 41 of 58 jars delivered, and a list of things that need the vendor" width="300"><br><b>Today</b><br>Deliveries, money, and what needs you</td>
+    <td align="center" valign="top" width="50%"><img src="docs/screens/vendor-month.png" alt="Vendor board for the month with ten KPIs" width="300"><br><b>This month</b><br>The main KPIs on one screen</td>
   </tr>
   <tr>
-    <td align="center"><img src="docs/screens/vendor-price.png" alt="Changing the price from 20 to 22 rupees, showing which customers are affected" width="300"><br><b>Change the price</b><br>See who it affects before saving</td>
-    <td align="center"><img src="docs/screens/vendor-order.png" alt="Event order for 80 jars: 54 free and 26 short" width="300"><br><b>Big order</b><br>Know if you have enough jars before you quote</td>
+    <td align="center" valign="top"><img src="docs/screens/vendor-price.png" alt="Changing the price from 20 to 22 rupees, showing which customers are affected" width="300"><br><b>Change the price</b><br>See who it affects before saving</td>
+    <td align="center" valign="top"><img src="docs/screens/vendor-order.png" alt="Event order for 80 jars: 54 free and 26 short" width="300"><br><b>Big order</b><br>Know if you have enough jars before you quote</td>
   </tr>
 </table>
 
@@ -77,14 +79,14 @@ Big buttons, few words, and it works without network.
 
 <table>
   <tr>
-    <td align="center" width="33%"><img src="docs/screens/rider-stops.png" alt="Rider's trip: full and empty jars on the vehicle, cash, and the next stop" width="260"><br><b>My stops</b><br>Jars, cash and the next address</td>
-    <td align="center" width="33%"><img src="docs/screens/rider-door.png" alt="At the door: full jars given, empty jars taken, and money to collect" width="260"><br><b>At the door</b><br>Two counts at every stop</td>
-    <td align="center" width="33%"><img src="docs/screens/rider-door-hindi.png" alt="The same stop screen in Hindi" width="260"><br><b>In Hindi</b><br>Same buttons, same places</td>
+    <td align="center" valign="top" width="33%"><img src="docs/screens/rider-stops.png" alt="Rider's trip: full and empty jars on the vehicle, cash, and the next stop" width="260"><br><b>My stops</b><br>Jars, cash and the next address</td>
+    <td align="center" valign="top" width="33%"><img src="docs/screens/rider-door.png" alt="At the door: full jars given, empty jars taken, and money to collect" width="260"><br><b>At the door</b><br>Two counts at every stop</td>
+    <td align="center" valign="top" width="33%"><img src="docs/screens/rider-door-hindi.png" alt="The same stop screen in Hindi" width="260"><br><b>In Hindi</b><br>Same buttons, same places</td>
   </tr>
   <tr>
-    <td align="center"><img src="docs/screens/rider-problem.png" alt="Problem reasons such as nobody home, refused and wrong address" width="260"><br><b>Problem at a stop</b><br>Pick a reason. The customer is not charged</td>
-    <td align="center"><img src="docs/screens/rider-saved.png" alt="Delivery saved on the phone until the network is back" width="260"><br><b>Saved offline</b><br>It sends by itself later</td>
-    <td align="center"><img src="docs/screens/rider-count.png" alt="End of day count showing 2 jars missing and 640 rupees cash to give" width="260"><br><b>End of day</b><br>Missing jars show at once</td>
+    <td align="center" valign="top"><img src="docs/screens/rider-problem.png" alt="Problem reasons such as nobody home, refused and wrong address" width="260"><br><b>Problem at a stop</b><br>Pick a reason. The customer is not charged</td>
+    <td align="center" valign="top"><img src="docs/screens/rider-saved.png" alt="Delivery saved on the phone until the network is back" width="260"><br><b>Saved offline</b><br>It sends by itself later</td>
+    <td align="center" valign="top"><img src="docs/screens/rider-count.png" alt="End of day count showing 2 jars missing and 640 rupees cash to give" width="260"><br><b>End of day</b><br>Missing jars show at once</td>
   </tr>
 </table>
 
@@ -92,42 +94,19 @@ A **solid blue jar** means full. An **outlined jar** means empty. It is the same
 
 ## How it works
 
-```mermaid
-flowchart LR
-    W[Download website] --> C[Customer app]
-    W --> V[Vendor app]
-    W --> R[Rider app]
-    C -->|Plan, skip, big order, dispute| V
-    V -->|Approval, quote, bill| C
-    V -->|Stops, jars to load, money to collect| R
-    R -->|Jars given, empties taken, cash| V
-```
+![The website gives the three apps. The customer app sends plans, skips, orders and disputes to the vendor app, which sends back approvals, quotes and bills. The vendor app sends stops, the jar load and cash due to the rider app, which sends back jars given, empties and cash.](docs/screens/flow-parts.png)
 
 ### A monthly customer
 
-```mermaid
-flowchart TD
-    A[Customer joins with the vendor's code, link or QR] --> B[Vendor approves the plan]
-    B --> C[Customer can skip or change until the last time]
-    C --> D[Rider loads full jars]
-    D --> E[Rider saves full jars given and empties taken]
-    E --> F[Vendor checks jars and cash in the evening]
-    F --> G[Bill counts only the jars delivered]
-```
+![Eight steps: customer joins, vendor approves, customer skips or changes, vendor gives stops to the rider, rider loads and delivers, rider saves full jars given and empties taken, vendor checks jars and cash, customer pays only for the jars delivered.](docs/screens/flow-monthly.png)
+
+This is the "pay after the month" choice. The vendor can also choose payment before the month or at each delivery.
 
 ### A one-time big order
 
-```mermaid
-flowchart TD
-    A[Customer sends date, place and number of jars] --> B{Enough jars and water?}
-    B -->|Yes| D[Vendor sends a quote]
-    B -->|No| C[Vendor buys or borrows jars, or declines]
-    C --> D
-    D --> E[Customer accepts and pays the advance]
-    E --> F[Jars delivered with a 4-digit code]
-    F --> G[Rider collects the empties]
-    G --> H[Deposit returned, less any lost jars]
-```
+![Eight steps: customer sends the request, vendor checks jars, vendor sends a quote, customer pays the advance, customer pays the balance and deposit before unloading, rider delivers with a code, rider collects empties, vendor returns the deposit less any lost jars.](docs/screens/flow-event.png)
+
+The vendor can change the advance, the deposit and the time of the balance payment.
 
 ### Every jar is counted
 
