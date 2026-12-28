@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Vendor board and KPIs</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anek+Devanagari:wght@400;500;600;700;800&display=swap">
+<style>
+body{margin:0}
+a{color:#0A5AA8}a:hover{color:#07437E}
+button{font-family:inherit;cursor:pointer}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #FFC233;outline-offset:2px}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; overflow: hidden; background: #E6EFF4; color: #0E2233; font-family: 'Anek Devanagari', system-ui, sans-serif; display: flex; flex-direction: column">
+<div style="background: #0A5AA8; color: #FFFFFF; padding: 16px 20px 14px">
+<div style="display: flex; justify-content: space-between; align-items: baseline"><h1 style="margin: 0; font-size: 23px; line-height: 28px; font-weight: 700">ABC Water</h1><span style="font-size: 16px">Sun 31 Jan</span></div>
+<div style="margin-top: 12px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; background: #07437E; border-radius: 14px; padding: 4px">
+<button onClick="{{showToday}}" aria-pressed="{{today}}" style="height: 44px; border: none; border-radius: 11px; background: {{todayBg}}; color: {{todayFg}}; font-size: 17px; font-weight: 700">Today</button>
+<button onClick="{{showMonth}}" aria-pressed="{{month}}" style="height: 44px; border: none; border-radius: 11px; background: {{monthBg}}; color: {{monthFg}}; font-size: 17px; font-weight: 700">This month</button>
+</div>
+</div>
+<sc-if value="{{today}}" hint-placeholder-val="{{ true }}">
+<div style="padding: 14px 16px; display: flex; flex-direction: column; gap: 12px; flex: 1">
+<div style="background: #FFFFFF; border-radius: 16px; padding: 14px 16px">
+<div style="display: flex; justify-content: space-between; align-items: baseline"><span style="font-size: 16px; font-weight: 600; color: #42586A">Jars delivered</span><span style="font-size: 16px">of 58</span></div>
+<div style="font-size: 48px; line-height: 50px; font-weight: 800">41</div>
+<div style="margin-top: 6px; height: 12px; border-radius: 6px; background: #CFE0EA"><div style="width: 71%; height: 12px; border-radius: 6px; background: #0A5AA8"></div></div>
+<div style="margin-top: 12px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px">
+<div><div style="font-size: 22px; line-height: 26px; font-weight: 800">₹1,240</div><div style="font-size: 14px; line-height: 19px; color: #42586A">Money collected</div></div>
+<div><div style="font-size: 22px; line-height: 26px; font-weight: 800">39 of 41</div><div style="font-size: 14px; line-height: 19px; color: #42586A">Empties back</div></div>
+<div><div style="font-size: 22px; line-height: 26px; font-weight: 800; color: #B3261E">2</div><div style="font-size: 14px; line-height: 19px; color: #42586A">Failed stops</div></div>
+</div>
+</div>
+<div style="background: #FFE7AE; border-radius: 16px; padding: 12px 16px 6px">
+<h2 style="margin: 0; font-size: 17px; line-height: 24px; font-weight: 700">Needs you</h2>
+<sc-for list="{{needs}}" as="n" hint-placeholder-count="4">
+<a href="{{n.href}}" style="display: flex; justify-content: space-between; align-items: center; min-height: 44px; border-top: {{n.line}}; color: #0E2233; text-decoration: none; font-size: 17px"><span>{{n.label}}</span><span style="font-size: 20px; font-weight: 800">{{n.count}}</span></a>
+</sc-for>
+</div>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
+<div style="background: #FFFFFF; border-radius: 16px; padding: 14px 16px"><div style="color: #42586A; font-size: 15px; line-height: 21px">Overdue</div><div style="font-size: 24px; line-height: 28px; font-weight: 800">₹2,800</div></div>
+<div style="background: #FFFFFF; border-radius: 16px; padding: 14px 16px"><div style="color: #42586A; font-size: 15px; line-height: 21px">Cash with riders</div><div style="font-size: 24px; line-height: 28px; font-weight: 800">₹640</div></div>
+</div>
+</div>
+</sc-if>
+<sc-if value="{{month}}" hint-placeholder-val="{{ false }}">
+<div style="padding: 14px 16px; flex: 1">
+<div style="background: #FFFFFF; border-radius: 16px; padding: 14px 16px; padding: 6px 16px">
+<sc-for list="{{kpis}}" as="k" hint-placeholder-count="9">
+<div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; min-height: 59px; border-top: {{k.line}}">
+<div style="min-width: 0"><div style="font-size: 16px; line-height: 21px; font-weight: 600">{{k.name}}</div><div style="font-size: 14px; line-height: 19px; color: {{k.noteColor}}">{{k.note}}</div></div>
+<div style="font-size: 23px; font-weight: 800; white-space: nowrap">{{k.val}}</div>
+</div>
+</sc-for>
+</div>
+</div>
+</sc-if>
+<nav aria-label="Main" style="margin-top: auto; background: #FFFFFF; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); padding: 6px 6px 10px">
+<sc-for list="{{tabs}}" as="b" hint-placeholder-count="5">
+<a href="{{b.href}}" style="height: 48px; display: flex; align-items: center; justify-content: center; text-decoration: none; font-size: 14px; font-weight: {{b.weight}}; color: {{b.color}}">{{b.label}}</a>
+</sc-for>
+</nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"view":{"editor":"enum","options":["today","month"],"default":"today"},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { view: null }; }
+  renderVals() {
+    const month = (this.state.view ?? this.props.view ?? 'today') === 'month';
+    const on = '#FFFFFF', onT = '#0A5AA8';
+    const line = '1px solid #E0C98C', kl = '1px solid #D5E2EA';
+    const k = (name, val, note, bad) => ({ name, val, note, noteColor: bad ? '#9A4A00' : '#42586A' });
+    const kpis = [
+      k('Jars delivered', '1,548', '1,500 monthly, 48 for an event'),
+      k('Sales', '₹31,200', 'Counted when jars are delivered'),
+      k('Collected of money due', '90%', 'Close to the limit. Call December customers', true),
+      k('Overdue money', '₹2,800', '9% of sales. Limit is 10%', true),
+      k('Jars with customers', '252', 'About 2 for each customer'),
+      k('Jars lost', '1.25%', '5 of 400 jars'),
+      k('Delivery success', '96%', '23 stops failed'),
+      k('Rider success', '96%', 'Raju 95%, Amit 97%'),
+      k('Customers', '128', '5 joined, 2 left'),
+      k('Profit per jar', '₹5', 'From the costs you entered')
+    ];
+    return {
+      today: !month, month,
+      todayBg: month ? 'transparent' : on, todayFg: month ? '#FFFFFF' : onT,
+      monthBg: month ? on : 'transparent', monthFg: month ? onT : '#FFFFFF',
+      showToday: () => this.setState({ view: 'today' }), showMonth: () => this.setState({ view: 'month' }),
+      needs: [
+        { label: 'UPI payments to check', count: '3', href: 'VendorBoard.dc.html' },
+        { label: 'New plans', count: '2', href: 'VendorBoard.dc.html' },
+        { label: 'Event order', count: '1', href: 'VendorOrder.dc.html' },
+        { label: 'Wrong count reported', count: '1', href: 'VendorBoard.dc.html' }
+      ].map((x, i) => ({ ...x, line: i ? line : 'none' })),
+      kpis: kpis.map((x, i) => ({ ...x, line: i ? kl : 'none' })),
+      tabs: [['Board', 'VendorBoard.dc.html'], ['Tomorrow', 'VendorBoard.dc.html'], ['People', 'VendorBoard.dc.html'], ['Money', 'VendorBoard.dc.html'], ['Settings', 'VendorPrice.dc.html']]
+        .map((x, i) => ({ label: x[0], href: x[1], color: i ? '#42586A' : '#0A5AA8', weight: i ? 500 : 800 }))
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Rider stop</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anek+Devanagari:wght@400;500;600;700;800&display=swap">
+<style>
+body{margin:0}
+a{color:#0A5AA8}a:hover{color:#07437E}
+button{font-family:inherit;cursor:pointer}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #FFC233;outline-offset:2px}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; overflow: hidden; background: #FFFFFF; color: #000000; font-family: 'Anek Devanagari', system-ui, sans-serif; display: flex; flex-direction: column">
+<div style="background: #000000; color: #FFFFFF; padding: 12px 18px; display: flex; align-items: center; gap: 10px">
+<a href="RiderBoard.dc.html" aria-label="Back to the list" style="width: 44px; height: 44px; margin-left: -10px; display: flex; align-items: center; justify-content: center; color: #FFFFFF; text-decoration: none"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></a>
+<div style="flex: 1; min-width: 0"><h1 style="margin: 0; font-size: 23px; line-height: 28px; font-weight: 700">{{t.name}}</h1><div style="font-size: 16px; line-height: 20px">{{t.flat}}</div></div>
+<button onClick="{{toggleLang}}" aria-label="Change language" style="min-width: 68px; height: 44px; border-radius: 22px; border: 2px solid #FFFFFF; background: transparent; color: #FFFFFF; font-size: 16px; font-weight: 700">{{t.other}}</button>
+</div>
+<sc-if value="{{open}}" hint-placeholder-val="{{ true }}">
+<div style="padding: 16px 18px 18px; display: flex; flex-direction: column; gap: 14px; flex: 1">
+<sc-for list="{{counts}}" as="c" hint-placeholder-count="2">
+<div style="border: 3px solid {{c.color}}; border-radius: 20px; padding: 12px 14px">
+<div style="font-size: 20px; line-height: 26px; font-weight: 700">{{c.label}}</div>
+<div style="display: flex; align-items: center; justify-content: space-between; margin-top: 6px">
+<button onClick="{{c.down}}" aria-label="{{c.downLabel}}" style="width: 82px; height: 76px; border-radius: 16px; border: 3px solid #000000; background: #FFFFFF; color: #000000; font-size: 40px; font-weight: 700">−</button>
+<div style="display: flex; align-items: center; gap: 12px"><svg width="46" height="58" viewBox="0 0 22 28" aria-hidden="true"><path d="M8 1h6v4l3.6 2.8A3.6 3.6 0 0 1 19 10.6V24a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V10.6a3.6 3.6 0 0 1 1.4-2.8L8 5z" fill="{{c.fill}}" stroke="{{c.color}}" stroke-width="1.7"></path><path d="M3 14.5h16M3 19.5h16" stroke="{{c.rib}}" stroke-width="1.3"></path></svg><span style="font-size: 64px; line-height: 64px; padding-top: 14px; font-weight: 800; min-width: 40px; text-align: center">{{c.n}}</span></div>
+<button onClick="{{c.up}}" aria-label="{{c.upLabel}}" style="width: 82px; height: 76px; border-radius: 16px; border: 3px solid #000000; background: #FFFFFF; color: #000000; font-size: 40px; font-weight: 700">+</button>
+</div>
+</div>
+</sc-for>
+<div style="min-height: 48px; font-size: 17px; line-height: 24px; font-weight: 600">{{hint}}</div>
+<div>
+<div style="display: flex; justify-content: space-between; align-items: baseline"><span style="font-size: 20px; font-weight: 700">{{t.collect}}</span><span style="font-size: 44px; line-height: 48px; font-weight: 800">₹{{amount}}</span></div>
+<div style="margin-top: 8px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">
+<sc-for list="{{ways}}" as="w" hint-placeholder-count="3">
+<button onClick="{{w.pick}}" aria-pressed="{{w.on}}" style="height: 58px; border-radius: 14px; border: 3px solid #000000; background: {{w.bg}}; color: {{w.fg}}; font-size: 18px; font-weight: 700">{{w.label}}</button>
+</sc-for>
+</div>
+</div>
+<button onClick="{{finish}}" style="margin-top: auto; height: 76px; border-radius: 18px; border: none; background: #0A5AA8; color: #FFFFFF; font-size: 28px; font-weight: 800">{{t.done}}</button>
+</div>
+</sc-if>
+<sc-if value="{{closed}}" hint-placeholder-val="{{ false }}">
+<div style="padding: 28px 18px 18px; display: flex; flex-direction: column; gap: 14px; flex: 1">
+<h2 style="margin: 0; font-size: 34px; line-height: 40px; font-weight: 800">{{result}}</h2>
+<div style="font-size: 21px; line-height: 31px">{{summary}}</div>
+<div style="background: #FFF3D1; border-radius: 16px; padding: 16px; font-size: 19px; line-height: 27px; font-weight: 600">{{t.saved}}</div>
+<button onClick="{{again}}" style="margin-top: auto; height: 60px; border-radius: 16px; border: 3px solid #000000; background: #FFFFFF; color: #000000; font-size: 20px; font-weight: 700">{{t.fix}}</button>
+<a href="RiderBoard.dc.html" style="height: 76px; border-radius: 18px; background: #0A5AA8; color: #FFFFFF; font-size: 24px; font-weight: 800; text-decoration: none; display: flex; align-items: center; justify-content: center">{{t.end}}</a>
+</div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"hindi":{"editor":"boolean","default":false},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { hi: null, full: 2, empty: 2, way: 0, done: false }; }
+  renderVals() {
+    const s = this.state, hi = s.hi === null ? !!this.props.hindi : s.hi;
+    const t = hi ? {
+      name: 'शर्मा जी', flat: 'फ्लैट 302, तीसरी मंज़िल', other: 'English', collect: 'पैसे लें', done: 'हो गया',
+      saved: 'फ़ोन में सेव हो गया। नेटवर्क आने पर अपने आप भेजेगा।', fix: 'गिनती ठीक करें', end: 'अगला स्टॉप'
+    } : {
+      name: 'Sharma ji', flat: 'Flat 302, 3rd floor', other: 'हिंदी', collect: 'Collect', done: 'Done',
+      saved: 'Saved on this phone. It sends by itself when the network is back.', fix: 'Correct the count', end: 'Next stop'
+    };
+    let hint = hi ? 'गिनती प्लान के बराबर है।' : 'Same as planned.';
+    if (s.empty < 2) hint = hi ? 'खाली जार कम हैं। बाकी ग्राहक के नाम रहेंगे।' : 'Fewer empties. The rest stay in the customer’s name.';
+    if (s.empty > 2) hint = hi ? 'ग्राहक के पास 2 ही जार थे। वेंडर से पूछें।' : 'This customer had only 2 jars. Ask the vendor.';
+    if (s.full < 2) hint = hi ? 'पूरे जार कम दिए। सिर्फ़ दिए हुए जार के पैसे लगेंगे।' : 'Fewer full jars. Only the jars given are charged.';
+    if (s.full > 2) hint = hi ? 'प्लान से ज़्यादा जार। वेंडर से पूछें।' : 'More than planned. Ask the vendor.';
+    const cap = (n) => Math.max(0, Math.min(9, n));
+    const names = hi ? ['नकद', 'UPI', 'नहीं दिया'] : ['Cash', 'UPI', 'Not paid'];
+    const amount = s.full * 20;
+    return {
+      t, hint, amount, open: !s.done, closed: s.done,
+      counts: [
+        { label: hi ? 'भरे जार दिए' : 'Full jars given', n: s.full, color: '#0A5AA8', fill: '#0A5AA8', rib: '#FFFFFF', downLabel: 'One full jar less', upLabel: 'One full jar more', down: () => this.setState({ full: cap(s.full - 1) }), up: () => this.setState({ full: cap(s.full + 1) }) },
+        { label: hi ? 'खाली जार लिए' : 'Empty jars taken', n: s.empty, color: '#000000', fill: '#FFFFFF', rib: '#000000', downLabel: 'One empty jar less', upLabel: 'One empty jar more', down: () => this.setState({ empty: cap(s.empty - 1) }), up: () => this.setState({ empty: cap(s.empty + 1) }) }
+      ],
+      ways: names.map((label, i) => ({ label, on: s.way === i, bg: s.way === i ? '#000000' : '#FFFFFF', fg: s.way === i ? '#FFFFFF' : '#000000', pick: () => this.setState({ way: i }) })),
+      result: s.full === 0 ? (hi ? 'डिलीवरी नहीं हुई' : 'Not delivered') : s.full < 2 ? (hi ? 'कुछ जार दिए' : 'Partly delivered') : (hi ? 'डिलीवरी हो गई' : 'Delivered'),
+      summary: hi ? s.full + ' भरे दिए, ' + s.empty + ' खाली लिए। ₹' + amount + ' ' + names[s.way] + '।' : s.full + ' full given, ' + s.empty + ' empty taken. ₹' + amount + ', ' + names[s.way].toLowerCase().replace('upi', 'UPI') + '.',
+      toggleLang: () => this.setState({ hi: !hi }),
+      finish: () => this.setState({ done: true }), again: () => this.setState({ done: false })
+    };
+  }
+}
+</script>
+</body>
+</html>

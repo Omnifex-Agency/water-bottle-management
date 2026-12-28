@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Customer board</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anek+Devanagari:wght@400;500;600;700;800&display=swap">
+<style>
+body{margin:0}
+a{color:#0A5AA8}a:hover{color:#07437E}
+button{font-family:inherit;cursor:pointer}
+button:focus-visible,a:focus-visible{outline:3px solid #FFC233;outline-offset:2px}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; overflow: hidden; background: #E6EFF4; color: #0E2233; font-family: 'Anek Devanagari', system-ui, sans-serif; display: flex; flex-direction: column">
+
+<div style="background: #0A5AA8; color: #FFFFFF; padding: 18px 20px 74px; display: flex; justify-content: space-between; align-items: flex-start; gap: 12px">
+<div>
+<h1 style="margin: 0; font-size: 26px; line-height: 30px; font-weight: 700">ABC Water</h1>
+<div style="font-size: 15px; line-height: 21px; margin-top: 2px">{{t.plan}}</div>
+</div>
+<button onClick="{{toggleLang}}" aria-label="Change language" style="min-width: 80px; height: 44px; border-radius: 22px; border: 1.5px solid #FFFFFF; background: transparent; color: #FFFFFF; font-size: 16px; font-weight: 600">{{t.other}}</button>
+</div>
+
+<div style="margin: -58px 16px 0; background: #FFFFFF; border-radius: 18px; padding: 16px 18px 18px; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; justify-content: space-between; align-items: baseline; gap: 8px">
+<div style="font-size: 15px; font-weight: 600; color: #42586A">{{t.next}}</div>
+<div style="font-size: 16px; font-weight: 700">{{t.when}}</div>
+</div>
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 12px">
+<div style="font-size: 44px; line-height: 48px; font-weight: 800; letter-spacing: -0.5px">{{headline}}</div>
+<div style="display: flex; gap: 5px" aria-hidden="true">
+<sc-for list="{{jars}}" as="j" hint-placeholder-count="2">
+<svg width="28" height="36" viewBox="0 0 22 28"><path d="M8 1h6v4l3.6 2.8A3.6 3.6 0 0 1 19 10.6V24a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V10.6a3.6 3.6 0 0 1 1.4-2.8L8 5z" fill="#0A5AA8"></path><path d="M3 14.5h16M3 19.5h16" stroke="#FFFFFF" stroke-width="1.4"></path></svg>
+</sc-for>
+</div>
+</div>
+<div style="font-size: 15px; line-height: 21px; color: #42586A">{{note}}</div>
+<sc-if value="{{editing}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; align-items: center; gap: 12px">
+<button onClick="{{minus}}" aria-label="One jar less" style="width: 52px; height: 48px; border-radius: 12px; border: 2px solid #0A5AA8; background: #FFFFFF; color: #0A5AA8; font-size: 26px; font-weight: 700">−</button>
+<button onClick="{{plus}}" aria-label="One jar more" style="width: 52px; height: 48px; border-radius: 12px; border: 2px solid #0A5AA8; background: #FFFFFF; color: #0A5AA8; font-size: 26px; font-weight: 700">+</button>
+<button onClick="{{save}}" style="flex: 1; height: 48px; border-radius: 12px; border: none; background: #0A5AA8; color: #FFFFFF; font-size: 17px; font-weight: 700">{{saveLabel}}</button>
+</div>
+</sc-if>
+<sc-if value="{{notEditing}}" hint-placeholder-val="{{ true }}">
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">
+<button onClick="{{skip}}" style="height: 48px; border-radius: 12px; border: none; background: #0A5AA8; color: #FFFFFF; font-size: 17px; font-weight: 700">{{skipLabel}}</button>
+<button onClick="{{edit}}" style="height: 48px; border-radius: 12px; border: 2px solid #0A5AA8; background: #FFFFFF; color: #0A5AA8; font-size: 17px; font-weight: 700">{{t.change}}</button>
+<button onClick="{{pause}}" style="height: 48px; border-radius: 12px; border: 2px solid #0A5AA8; background: #FFFFFF; color: #0A5AA8; font-size: 17px; font-weight: 700">{{pauseLabel}}</button>
+</div>
+</sc-if>
+</div>
+
+<div style="margin: 12px 16px 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px">
+<div style="background: #FFFFFF; border-radius: 16px; padding: 12px 16px">
+<div style="font-size: 14px; line-height: 20px; font-weight: 600; color: #42586A">{{t.holding}}</div>
+<div style="font-size: 28px; line-height: 34px; font-weight: 800">2</div>
+</div>
+<div style="background: #FFFFFF; border-radius: 16px; padding: 12px 16px">
+<div style="font-size: 14px; line-height: 20px; font-weight: 600; color: #42586A">{{t.deposit}}</div>
+<div style="font-size: 28px; line-height: 34px; font-weight: 800">₹300</div>
+</div>
+</div>
+
+<div style="margin: 12px 16px 0; background: #FFFFFF; border-radius: 16px; padding: 12px 16px 8px">
+<div style="display: flex; justify-content: space-between; align-items: center">
+<h2 style="margin: 0; font-size: 17px; font-weight: 700">{{t.month}}</h2>
+<button onClick="{{report}}" style="height: 44px; padding: 0; border: none; background: transparent; color: #0A5AA8; font-size: 15px; font-weight: 600; text-decoration: underline">{{reportLabel}}</button>
+</div>
+<div style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; padding-bottom: 8px">
+<sc-for list="{{days}}" as="d" hint-placeholder-count="5">
+<div style="border-radius: 10px; background: {{d.bg}}; padding: 6px 0; text-align: center">
+<div style="font-size: 13px; line-height: 18px; color: #42586A">{{d.day}}</div>
+<div style="font-size: 17px; line-height: 24px; font-weight: 700">{{d.val}}</div>
+</div>
+</sc-for>
+</div>
+</div>
+
+<div style="margin: 12px 16px 0; background: #FFFFFF; border-radius: 16px; padding: 12px 16px; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; justify-content: space-between; font-size: 16px; line-height: 22px"><span>{{t.sofar}}</span><span style="font-weight: 700">₹160</span></div>
+<div style="display: flex; justify-content: space-between; align-items: center; gap: 12px">
+<div style="font-size: 16px; line-height: 22px"><span style="font-weight: 700">{{t.dec}} ₹520</span><br><span style="color: #42586A; font-size: 14px">{{t.due}}</span></div>
+<a href="CustomerPay.dc.html" style="min-width: 96px; box-sizing: border-box; padding: 0 18px; height: 46px; border-radius: 12px; background: #FFC233; color: #0E2233; font-size: 17px; font-weight: 700; text-decoration: none; display: flex; align-items: center; justify-content: center">{{t.pay}}</a>
+</div>
+</div>
+
+<div style="margin-top: auto; padding: 10px 16px 14px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">
+<button style="height: 46px; border-radius: 12px; border: none; background: #CFE0EA; color: #0E2233; font-size: 15px; font-weight: 600">{{t.extra}}</button>
+<a href="CustomerEvent.dc.html" style="height: 46px; border-radius: 12px; background: #CFE0EA; color: #0E2233; font-size: 15px; font-weight: 600; text-decoration: none; display: flex; align-items: center; justify-content: center">{{t.event}}</a>
+<button style="height: 46px; border-radius: 12px; border: none; background: #CFE0EA; color: #0E2233; font-size: 15px; font-weight: 600">{{t.help}}</button>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"hindi":{"editor":"boolean","default":false},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { hi: null, qty: 2, draft: 2, skipped: false, paused: false, editing: false, reported: false, asked: 0 }; }
+  renderVals() {
+    const s = this.state;
+    const hi = s.hi === null ? !!this.props.hindi : s.hi;
+    const en = {
+      plan: 'Plan active: 2 jars, Mon Wed Fri', other: 'हिंदी', next: 'Next delivery', when: 'Wed 13 Jan, 7–9 am',
+      change: 'Change', save: 'Save', holding: 'Jars with me', deposit: 'Deposit held', month: 'This month',
+      sofar: 'January so far, 8 jars', dec: 'December bill', due: '26 jars, pay by 15 Jan', pay: 'Pay',
+      extra: 'Extra jars', event: 'Event order', help: 'Help'
+    };
+    const hn = {
+      plan: 'प्लान चालू: 2 जार, सोम बुध शुक्र', other: 'English', next: 'अगली डिलीवरी', when: 'बुध 13 जन, सुबह 7–9',
+      change: 'बदलें', save: 'सेव करें', holding: 'मेरे पास जार', deposit: 'जमा राशि', month: 'इस महीने',
+      sofar: 'जनवरी अब तक, 8 जार', dec: 'दिसंबर का बिल', due: '26 जार, 15 जन तक दें', pay: 'पैसे दें',
+      extra: 'और जार', event: 'इवेंट ऑर्डर', help: 'मदद'
+    };
+    const n = s.editing ? s.draft : s.qty;
+    const off = s.skipped || s.paused;
+    let headline = hi ? n + ' जार' : n + (n === 1 ? ' jar' : ' jars');
+    let note = hi ? '2 खाली जार तैयार रखें। आज रात 8 बजे तक बदल सकते हैं।' : 'Keep 2 empty jars ready. You can change this until 8 pm today.';
+    if (s.asked) note = hi ? 'आपने ' + s.asked + ' जार माँगे हैं। वेंडर की हाँ तक ' + s.qty + ' ही आएँगे।' : 'You asked for ' + s.asked + ' jars. Until the vendor says yes, ' + s.qty + ' will come.';
+    if (s.editing && s.draft > 4) note = hi ? '4 से ज़्यादा जार के लिए वेंडर की हाँ चाहिए।' : 'More than 4 jars needs your vendor’s OK.';
+    if (s.skipped) { headline = hi ? 'छोड़ी गई' : 'Skipped'; note = hi ? 'इस दिन का कोई पैसा नहीं लगेगा।' : 'You will not be charged for this day.'; }
+    if (s.paused) { headline = hi ? 'रुका हुआ' : 'Paused'; note = hi ? 'शुरू करने तक कोई जार नहीं आएगा।' : 'No jars will come until you start again.'; }
+    const names = hi ? ['शुक्र 1', 'सोम 4', 'बुध 6', 'शुक्र 8', 'सोम 11'] : ['Fri 1', 'Mon 4', 'Wed 6', 'Fri 8', 'Mon 11'];
+    const vals = ['2', hi ? 'छोड़ा' : 'Skip', '2', '2', '2'];
+    return {
+      t: hi ? hn : en, headline, note,
+      jars: off ? [] : Array.from({ length: n <= 6 ? n : 1 }, (_, i) => ({ i })),
+      editing: s.editing, notEditing: !s.editing,
+      saveLabel: s.draft > 4 ? (hi ? 'वेंडर से पूछें' : 'Ask vendor') : (hi ? 'सेव करें' : 'Save'),
+      skipLabel: s.skipped ? (hi ? 'वापस लें' : 'Undo') : (hi ? 'छोड़ें' : 'Skip'),
+      pauseLabel: s.paused ? (hi ? 'शुरू करें' : 'Start') : (hi ? 'रोकें' : 'Pause'),
+      reportLabel: s.reported ? (hi ? 'वेंडर को बताया' : 'Sent to vendor') : (hi ? 'गिनती गलत है?' : 'Count wrong?'),
+      days: names.map((day, i) => ({ day, val: vals[i], bg: i === 1 ? '#FFE7AE' : '#E6EFF4' })),
+      toggleLang: () => this.setState({ hi: !hi }),
+      skip: () => this.setState({ skipped: !s.skipped, paused: false }),
+      pause: () => this.setState({ paused: !s.paused, skipped: false }),
+      edit: () => this.setState({ editing: true, draft: s.qty, skipped: false, paused: false }),
+      minus: () => this.setState({ draft: Math.max(1, s.draft - 1) }),
+      plus: () => this.setState({ draft: Math.min(12, s.draft + 1) }),
+      save: () => this.setState(s.draft > 4 ? { editing: false, asked: s.draft } : { editing: false, qty: s.draft, asked: 0 }),
+      report: () => this.setState({ reported: true })
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Pay the bill</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anek+Devanagari:wght@400;500;600;700;800&display=swap">
+<style>
+body{margin:0}
+a{color:#0A5AA8}a:hover{color:#07437E}
+button{font-family:inherit;cursor:pointer}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #FFC233;outline-offset:2px}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; overflow: hidden; background: #E6EFF4; color: #0E2233; font-family: 'Anek Devanagari', system-ui, sans-serif; display: flex; flex-direction: column">
+<div style="background: #0A5AA8; color: #FFFFFF; padding: 14px 20px 16px; display: flex; align-items: center; gap: 12px"><a href="Main.dc.html" aria-label="Back to my board" style="width: 44px; height: 44px; margin-left: -10px; display: flex; align-items: center; justify-content: center; color: #FFFFFF; text-decoration: none"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></a><h1 style="margin: 0; font-size: 23px; line-height: 28px; font-weight: 700">December bill</h1></div>
+<div style="padding: 16px; display: flex; flex-direction: column; gap: 12px; flex: 1">
+<div style="background: #FFFFFF; border-radius: 16px; padding: 14px 16px">
+<div style="font-size: 46px; line-height: 50px; font-weight: 800">₹520</div>
+<div style="color: #42586A; font-size: 15px; line-height: 21px">26 jars × ₹20. Pay by 15 January.</div>
+<div style="display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-size: 16px; line-height: 24px; margin-top: 10px"><span>Planned jars</span><span style="font-weight: 700">26</span></div>
+<div style="display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-size: 16px; line-height: 24px"><span>Not delivered or skipped</span><span style="font-weight: 700">0</span></div>
+</div>
+<sc-if value="{{open}}" hint-placeholder-val="{{ true }}">
+<div style="background: #FFFFFF; border-radius: 16px; padding: 14px 16px; display: flex; flex-direction: column; gap: 12px">
+<h2 style="margin: 0; font-size: 17px; line-height: 24px; font-weight: 700">Pay ABC Water by UPI</h2>
+<div style="display: flex; gap: 14px; align-items: center">
+<div data-picture-slot="contain" style="width: 124px; height: 124px; flex: none; border-radius: 12px; background: #E6EFF4; color: #42586A; font-size: 14px; display: flex; align-items: center; justify-content: center; text-align: center">Vendor’s QR</div>
+<div style="flex: 1; min-width: 0">
+<div style="color: #42586A; font-size: 15px; line-height: 21px">UPI ID</div>
+<div style="font-size: 18px; line-height: 24px; font-weight: 700">[VENDOR UPI ID]</div>
+<button onClick="{{copy}}" style="margin-top: 8px; height: 44px; padding: 0 18px; border-radius: 12px; border: 2px solid #0A5AA8; background: #FFFFFF; color: #0A5AA8; font-size: 16px; font-weight: 700">{{copyLabel}}</button>
+</div>
+</div>
+<div style="color: #42586A; font-size: 15px; line-height: 21px">Open your UPI app, pay ₹520, then come back here.</div>
+</div>
+<div style="background: #FFFFFF; border-radius: 16px; padding: 14px 16px">
+<label for="ref" style="font-size: 16px; font-weight: 600">UPI reference number</label>
+<input id="ref" type="text" inputmode="numeric" placeholder="12 digits from your UPI app" style="margin-top: 6px; width: 100%; box-sizing: border-box; height: 48px; border-radius: 12px; border: 1.5px solid #6B8193; padding: 0 14px; font-family: inherit; font-size: 17px; color: #0E2233">
+</div>
+<div style="margin-top: auto; display: flex; flex-direction: column; gap: 10px">
+<button onClick="{{paid}}" style="width: 100%; height: 54px; border-radius: 14px; border: none; background: #0A5AA8; color: #FFFFFF; font-size: 19px; font-weight: 700">I have paid ₹520</button>
+<button style="width: 100%; height: 50px; border-radius: 14px; border: 2px solid #0A5AA8; background: #FFFFFF; color: #0A5AA8; font-size: 17px; font-weight: 700">Pay cash to the rider</button>
+</div>
+</sc-if>
+<sc-if value="{{done}}" hint-placeholder-val="{{ false }}">
+<div style="background: #FFE7AE; border-radius: 16px; padding: 18px 16px">
+<h2 style="margin: 0; font-size: 22px; line-height: 28px; font-weight: 700">Being checked</h2>
+<p style="margin: 6px 0 0; font-size: 16px; line-height: 23px">ABC Water will look for your ₹520 in their bank and confirm it. You will get a message.</p>
+</div>
+<div style="margin-top: auto; display: flex; flex-direction: column; gap: 10px">
+<a href="Main.dc.html" style="width: 100%; height: 54px; border-radius: 14px; border: none; background: #0A5AA8; color: #FFFFFF; font-size: 19px; font-weight: 700; display: flex; align-items: center; justify-content: center; text-decoration: none">Back to my board</a>
+<button onClick="{{undo}}" style="width: 100%; height: 50px; border-radius: 14px; border: 2px solid #0A5AA8; background: #FFFFFF; color: #0A5AA8; font-size: 17px; font-weight: 700">I made a mistake</button>
+</div>
+</sc-if>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { done: false, copied: false }; }
+  renderVals() {
+    return {
+      done: this.state.done, open: !this.state.done,
+      copyLabel: this.state.copied ? 'Copied' : 'Copy UPI ID',
+      copy: () => this.setState({ copied: true }),
+      paid: () => this.setState({ done: true }),
+      undo: () => this.setState({ done: false })
+    };
+  }
+}
+</script>
+</body>
+</html>
