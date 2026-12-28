@@ -50,7 +50,7 @@ Each monthly KPI also says what a bad value means and what to do. See section 2 
 
 ## What similar platforms taught us
 
-We studied public pages of water, milk and tiffin delivery software on 28 December 2026. Most feature details are the companies' own claims.
+We studied public pages of water, milk and tiffin delivery software on 28 December 2026. Most feature details are the companies' own claims. The full reports are in [docs/research](../research/).
 
 | What we saw | What we changed in the plan |
 |---|---|

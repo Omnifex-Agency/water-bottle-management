@@ -12,3 +12,4 @@ The jar size is fixed. Each vendor decides the price, payment time, deposit and 
 - [Vendor app and KPIs](docs/plan/02-vendor.md)
 - [Rider app](docs/plan/03-rider.md)
 - [Website and admin panel](docs/plan/04-website-and-admin.md)
+- Research on similar products: [Indian water apps](docs/research/india-water-apps.md), [water software in other countries](docs/research/global-water-software.md), [milk and subscription apps](docs/research/india-subscription-apps.md)
