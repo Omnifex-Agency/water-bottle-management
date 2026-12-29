@@ -1,0 +1,25 @@
+-- Keeps a running count of jars for each customer, so screens do not read the whole history each time.
+ALTER TABLE customers ADD COLUMN moved_jars INTEGER NOT NULL DEFAULT 0;
+UPDATE customers SET moved_jars = COALESCE((SELECT SUM(given-taken) FROM deliveries d WHERE d.customer_id=customers.id),0) - COALESCE((SELECT SUM(n) FROM lost_jars l WHERE l.customer_id=customers.id),0);
+CREATE TRIGGER jars_add AFTER INSERT ON deliveries WHEN NEW.given<>NEW.taken BEGIN UPDATE customers SET moved_jars=moved_jars+NEW.given-NEW.taken WHERE id=NEW.customer_id; END;
+CREATE TRIGGER jars_change AFTER UPDATE OF given, taken ON deliveries WHEN NEW.given-NEW.taken<>OLD.given-OLD.taken BEGIN UPDATE customers SET moved_jars=moved_jars+(NEW.given-NEW.taken)-(OLD.given-OLD.taken) WHERE id=NEW.customer_id; END;
+CREATE TRIGGER jars_remove AFTER DELETE ON deliveries WHEN OLD.given<>OLD.taken BEGIN UPDATE customers SET moved_jars=moved_jars-OLD.given+OLD.taken WHERE id=OLD.customer_id; END;
+CREATE TRIGGER jars_lost AFTER INSERT ON lost_jars BEGIN UPDATE customers SET moved_jars=moved_jars-NEW.n WHERE id=NEW.customer_id; END;
+CREATE INDEX deliveries_run ON deliveries(run_id) WHERE run_id IS NOT NULL;
+CREATE INDEX deliveries_order ON deliveries(order_id) WHERE order_id IS NOT NULL;
+CREATE INDEX deliveries_bill ON deliveries(bill_id) WHERE bill_id IS NOT NULL;
+CREATE INDEX deliveries_open ON deliveries(vendor_id, date) WHERE status IN ('Scheduled','Out for delivery','Out for pickup');
+CREATE INDEX deliveries_unbilled ON deliveries(vendor_id, date) WHERE bill_id IS NULL AND kind IN ('plan','extra') AND status IN ('Delivered','Partly delivered');
+CREATE INDEX payments_run ON payments(run_id) WHERE run_id IS NOT NULL;
+CREATE INDEX payments_order ON payments(order_id) WHERE order_id IS NOT NULL;
+CREATE INDEX lost_jars_c ON lost_jars(customer_id);
+CREATE INDEX lost_jars_v ON lost_jars(vendor_id, date);
+CREATE INDEX requests_c ON requests(customer_id);
+CREATE INDEX requests_v ON requests(vendor_id, status);
+CREATE INDEX disputes_c ON disputes(customer_id);
+CREATE INDEX disputes_v ON disputes(vendor_id, status);
+CREATE INDEX orders_c ON orders(customer_id);
+CREATE INDEX plan_log_v ON plan_log(vendor_id, date);
+CREATE INDEX stock_log_v ON stock_log(vendor_id, date);
+CREATE INDEX costs_v ON costs(vendor_id, date);
+CREATE INDEX settings_log_v ON settings_log(vendor_id);

@@ -1,0 +1,37 @@
+{
+ "id": "/customer/",
+ "name": "Water customer",
+ "short_name": "Water customer",
+ "description": "Water jars at home: skip a day, see your jars, pay your bill.",
+ "start_url": "/customer/",
+ "scope": "/customer/",
+ "display": "standalone",
+ "background_color": "#E6EFF4",
+ "theme_color": "#0A5AA8",
+ "icons": [
+  {
+   "src": "/icons/customer-192.png",
+   "sizes": "192x192",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "/icons/customer-192.png",
+   "sizes": "192x192",
+   "type": "image/png",
+   "purpose": "maskable"
+  },
+  {
+   "src": "/icons/customer-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "/icons/customer-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "maskable"
+  }
+ ]
+}

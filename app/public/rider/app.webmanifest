@@ -1,0 +1,37 @@
+{
+ "id": "/rider/",
+ "name": "Water rider",
+ "short_name": "Water rider",
+ "description": "Today’s stops. Works without network.",
+ "start_url": "/rider/",
+ "scope": "/rider/",
+ "display": "standalone",
+ "background_color": "#E6EFF4",
+ "theme_color": "#000000",
+ "icons": [
+  {
+   "src": "/icons/rider-192.png",
+   "sizes": "192x192",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "/icons/rider-192.png",
+   "sizes": "192x192",
+   "type": "image/png",
+   "purpose": "maskable"
+  },
+  {
+   "src": "/icons/rider-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "/icons/rider-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "maskable"
+  }
+ ]
+}

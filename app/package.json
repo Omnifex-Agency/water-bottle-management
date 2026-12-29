@@ -1,0 +1,16 @@
+{
+  "name": "water-bottle-management",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler d1 migrations apply DB --local && wrangler dev",
+    "test": "node --test",
+    "deploy": "wrangler d1 migrations apply DB --remote --profile water-jars && wrangler deploy --profile water-jars"
+  },
+  "devDependencies": {
+    "@fontsource-variable/anek-devanagari": "^5.0.0",
+    "htm": "3.1.1",
+    "qrcode-generator": "^1.4.4",
+    "wrangler": "4.177.0"
+  }
+}

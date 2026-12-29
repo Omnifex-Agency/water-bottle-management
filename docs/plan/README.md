@@ -1,6 +1,6 @@
 # The full plan
 
-Status: draft, waiting for the owner's approval. No app code has been written.
+Status: the first version is built. Some parts differ from this plan. See [what changed](../../app/README.md#what-changed-from-the-plan).
 
 ## The idea
 

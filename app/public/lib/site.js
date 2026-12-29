@@ -1,0 +1,18 @@
+import { qrPath } from './qr.js';
+const $ = (q, r = document) => [...r.querySelectorAll(q)], NS = 'http://www.w3.org/2000/svg';
+let hi = false; try { hi = (localStorage.getItem('lang') || (navigator.language?.startsWith('hi') ? 'hi' : 'en')) === 'hi'; } catch {}
+const T = (e, h) => (hi ? h : e), late = [];
+function draw() { document.documentElement.lang = hi ? 'hi' : 'en'; for (const e of $('[data-hi]')) { e.dataset.en ??= e.textContent; e.textContent = hi ? e.dataset.hi : e.dataset.en; } document.getElementById('lang').textContent = hi ? 'English' : 'हिंदी'; late.forEach((f) => f()); }
+document.getElementById('lang').onclick = () => { hi = !hi; try { localStorage.setItem('lang', hi ? 'hi' : 'en'); } catch {} draw(); };
+const el = (t, text, cls) => { const e = document.createElement(t); if (text) e.textContent = text; if (cls) e.className = cls; return e; };
+for (const e of $('[data-qr]')) { const { d, n } = qrPath(location.origin + e.dataset.qr), s = document.createElementNS(NS, 'svg'), r = document.createElementNS(NS, 'rect'), p = document.createElementNS(NS, 'path'), t = el('span'); s.setAttribute('viewBox', `0 0 ${n} ${n}`); s.setAttribute('aria-hidden', 'true'); r.setAttribute('width', n); r.setAttribute('height', n); r.setAttribute('fill', '#fff'); p.setAttribute('d', d); s.append(r, p); e.append(s, t); late.push(() => (t.textContent = T('On a computer? Scan this with your phone.', 'कंप्यूटर पर हैं? फ़ोन से स्कैन करें।'))); }
+async function send(path, body) { const r = await fetch('/api/' + path, { method: 'POST', headers: { 'content-type': 'application/json', 'x-app': '1' }, body: JSON.stringify(body) }), j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'Please try again'); }
+function form(id, go) { const f = document.getElementById(id); if (!f) return; const m = f.querySelector('.msg'), b = f.querySelector('button'); f.onsubmit = async (e) => { e.preventDefault(); b.disabled = true; m.textContent = ''; try { await go(Object.fromEntries(new FormData(f)), m, f); } catch (x) { m.textContent = navigator.onLine ? x.message : T('No network. Try again', 'नेटवर्क नहीं है। फिर कोशिश करें'); m.className = 'msg red'; } b.disabled = false; }; }
+form('apply', async (d) => { await send('auth/apply', { ...d, size: +d.size || 0, agree: d.agree === 'on' }); location.href = '/vendor/'; });
+form('del', async (d, m, f) => { await send('delete-request', d); f.reset(); m.className = 'msg'; m.textContent = T('We got it. We will call you.', 'मिल गया। हम आपको फ़ोन करेंगे।'); });
+const shop = document.getElementById('shop'), code = location.pathname.match(/^\/j\/([A-Za-z0-9]+)/)?.[1];
+if (shop) {
+  let s = null, err = null; const show = () => { if (!s && !err) return; shop.replaceChildren(); if (err) { const a = el('a', T('Go to the first page', 'पहले पेज पर जाएँ'), 'btn'); a.href = '/'; shop.append(el('h2', T(err, 'यह कोड नहीं मिला। वेंडर से पूछें।')), a); return; } const a = el('a', T('Join in the customer app', 'ग्राहक ऐप में जुड़ें'), 'btn pri'); a.href = '/customer/?code=' + s.code; shop.append(el('h1', s.name), el('p', `${s.city}. ${T('Code', 'कोड')}: ${s.code}`), el('p', T('Get 20 litre jars, see your count and pay from your phone.', '20 लीटर के जार मँगाएँ, गिनती देखें और फ़ोन से पैसे दें।')), a); if (s.phone) { const c = el('a', T('Call ', 'फ़ोन करें ') + s.phone, 'btn'); c.href = 'tel:+91' + s.phone; shop.append(c); } };
+  late.push(show); fetch('/api/shop?code=' + (code || '')).then(async (r) => { const j = await r.json(); r.ok ? (s = j) : (err = j.error); }).catch(() => (err = 'No network. Try again')).finally(show);
+}
+draw();

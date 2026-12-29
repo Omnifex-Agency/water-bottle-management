@@ -8,7 +8,7 @@ A platform for people who supply 20 litre water jars in India. Each vendor gets 
 
 The jar size is fixed. **The vendor decides almost everything else:** price, payment time, deposit, delivery days and rules.
 
-> **Status:** planning. There is no app code yet. The pictures below are sample screens, and all names and numbers in them are made up.
+> **Status:** the first version is built and tested on a computer. It is not live yet. The code is in [app](app/README.md). The pictures below are the first sample screens, so the real apps look a little different. All names and numbers in them are made up.
 
 Tap any picture to see it bigger.
 
@@ -143,7 +143,7 @@ Every setting except the price starts with a normal value, so setup is short. [S
 6. **Big orders**
 7. **Website and Play Store**
 
-Planned tools: Flutter for the three Android apps, one server, and a PostgreSQL database. iPhone comes later.
+Tools used: three web apps that install on Android and iPhone from the website, one Cloudflare server and one database. See [what changed from the plan](app/README.md#what-changed-from-the-plan).
 
 ## All documents
 

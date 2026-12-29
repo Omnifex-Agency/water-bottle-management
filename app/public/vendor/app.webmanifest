@@ -1,0 +1,37 @@
+{
+ "id": "/vendor/",
+ "name": "Water vendor",
+ "short_name": "Water vendor",
+ "description": "Run your 20 litre jar business.",
+ "start_url": "/vendor/",
+ "scope": "/vendor/",
+ "display": "standalone",
+ "background_color": "#E6EFF4",
+ "theme_color": "#0A5AA8",
+ "icons": [
+  {
+   "src": "/icons/vendor-192.png",
+   "sizes": "192x192",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "/icons/vendor-192.png",
+   "sizes": "192x192",
+   "type": "image/png",
+   "purpose": "maskable"
+  },
+  {
+   "src": "/icons/vendor-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "/icons/vendor-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "maskable"
+  }
+ ]
+}
