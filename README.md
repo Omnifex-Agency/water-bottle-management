@@ -10,7 +10,7 @@ The jar size is fixed. **The vendor decides almost everything else:** price, pay
 
 A vendor can sell two kinds of jar: the **normal jar** and the **cold jar** (a thick insulated jar). Each has its own count, price, deposit and lost jar charge.
 
-> **Status:** the first version is built and tested on a computer. It is not live yet. The code is in [app](app/README.md). The pictures below are the first sample screens, so the real apps look a little different. All names and numbers in them are made up.
+> **Status:** the first version is built and online for a first trial. The code is in [app](app/README.md). The pictures below are the first sample screens, so the real apps look a little different. All names and numbers in them are made up.
 
 Tap any picture to see it bigger.
 

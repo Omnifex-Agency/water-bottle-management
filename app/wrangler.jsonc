@@ -1,11 +1,13 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "water-bottle-management",
+  // Only this account. Never the default sign-in.
+  "account_id": "be5072853d963ccf2ede70fa750a7798",
   "main": "src/index.js",
   "compatibility_date": "2026-12-01",
   "workers_dev": true,
   "observability": { "enabled": true },
   "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": ["/api/*", "/j/*"], "not_found_handling": "404-page" },
-  "d1_databases": [{ "binding": "DB", "database_name": "water-bottle-management", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "migrations" }],
+  "d1_databases": [{ "binding": "DB", "database_name": "water-bottle-management", "database_id": "3a66e4e6-2de5-4845-ba68-244a333af03f", "migrations_dir": "migrations" }],
   "ratelimits": [{ "name": "AUTH_LIMIT", "namespace_id": "4107", "simple": { "limit": 20, "period": 60 } }]
 }
