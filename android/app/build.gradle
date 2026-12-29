@@ -17,6 +17,7 @@ android {
         resValue 'string', 'asset_statements', '[{\\"relation\\":[\\"delegate_permission/common.handle_all_urls\\"],\\"target\\":{\\"namespace\\":\\"web\\",\\"site\\":\\"https://' + site + '\\"}}]'
     }
     buildFeatures { resValues = true }
+    testOptions { unitTests { includeAndroidResources = true } }
     signingConfigs {
         release {
             if (signingFile.exists()) {
@@ -43,4 +44,8 @@ android {
     }
 }
 
-dependencies { implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.8.0' }
+dependencies {
+    implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.8.0'
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.robolectric:robolectric:4.16'
+}

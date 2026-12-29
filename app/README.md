@@ -63,6 +63,7 @@ When you change a file in `public/`, also change `NAME` in `public/sw.js`, so ph
 The project in [`android/`](../android) makes three small apps. Each one opens its part of the live website full screen, so most changes reach phones without a new install.
 
 - Tools: JDK 17, Android SDK 36 and Gradle 9.9. Put the SDK path in `android/local.properties`.
+- First run `gradle testCustomerDebugUnitTest testVendorDebugUnitTest testRiderDebugUnitTest` in `android/`. It starts each app the way a tap on the icon does, with and without Chrome.
 - Build: run `gradle assembleRelease` in `android/`. Then copy the three files to `public/download/` as `water-customer.apk`, `water-vendor.apk` and `water-rider.apk`, and deploy.
 - For a new version, first raise `versionCode` and `versionName` in `android/gradle.properties`.
 - The signing key is in `android/.signing/`. It is never put on GitHub. Without the same key, nobody can update an installed app, so keep a private copy.
