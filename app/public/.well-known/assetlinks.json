@@ -1,0 +1,38 @@
+[
+ {
+  "relation": [
+   "delegate_permission/common.handle_all_urls"
+  ],
+  "target": {
+   "namespace": "android_app",
+   "package_name": "app.waterjars.customer",
+   "sha256_cert_fingerprints": [
+    "0C:7C:99:25:FF:28:20:AF:49:C3:E8:97:02:22:31:7A:54:76:58:03:7F:0A:36:4E:7B:3B:43:DB:27:B1:A3:49"
+   ]
+  }
+ },
+ {
+  "relation": [
+   "delegate_permission/common.handle_all_urls"
+  ],
+  "target": {
+   "namespace": "android_app",
+   "package_name": "app.waterjars.vendor",
+   "sha256_cert_fingerprints": [
+    "0C:7C:99:25:FF:28:20:AF:49:C3:E8:97:02:22:31:7A:54:76:58:03:7F:0A:36:4E:7B:3B:43:DB:27:B1:A3:49"
+   ]
+  }
+ },
+ {
+  "relation": [
+   "delegate_permission/common.handle_all_urls"
+  ],
+  "target": {
+   "namespace": "android_app",
+   "package_name": "app.waterjars.rider",
+   "sha256_cert_fingerprints": [
+    "0C:7C:99:25:FF:28:20:AF:49:C3:E8:97:02:22:31:7A:54:76:58:03:7F:0A:36:4E:7B:3B:43:DB:27:B1:A3:49"
+   ]
+  }
+ }
+]

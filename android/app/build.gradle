@@ -1,0 +1,46 @@
+plugins { id 'com.android.application' }
+
+def signing = new Properties()
+def signingFile = rootProject.file('.signing/signing.properties')
+if (signingFile.exists()) signingFile.withInputStream { signing.load(it) }
+def site = project.property('host')
+
+android {
+    namespace = 'app.waterjars'
+    compileSdk = 36
+    defaultConfig {
+        minSdk = 24
+        targetSdk = 36
+        versionCode = (project.property('versionCode') as String).toInteger()
+        versionName = project.property('versionName')
+        manifestPlaceholders = [host: site]
+        resValue 'string', 'asset_statements', '[{\\"relation\\":[\\"delegate_permission/common.handle_all_urls\\"],\\"target\\":{\\"namespace\\":\\"web\\",\\"site\\":\\"https://' + site + '\\"}}]'
+    }
+    buildFeatures { resValues = true }
+    signingConfigs {
+        release {
+            if (signingFile.exists()) {
+                storeFile = rootProject.file('.signing/' + signing['file'])
+                storePassword = signing['password']
+                keyAlias = signing['alias']
+                keyPassword = signing['password']
+            }
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled = true
+            shrinkResources = true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt')
+            signingConfig = signingConfigs.release
+        }
+    }
+    flavorDimensions += 'who'
+    productFlavors {
+        customer { dimension = 'who'; applicationId = 'app.waterjars.customer'; manifestPlaceholders.path = '/customer/' }
+        vendor { dimension = 'who'; applicationId = 'app.waterjars.vendor'; manifestPlaceholders.path = '/vendor/' }
+        rider { dimension = 'who'; applicationId = 'app.waterjars.rider'; manifestPlaceholders.path = '/rider/' }
+    }
+}
+
+dependencies { implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.8.0' }

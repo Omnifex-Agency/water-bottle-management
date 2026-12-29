@@ -3,3 +3,9 @@ node_modules/
 .dev.vars
 .secrets.local
 .playwright-mcp/
+
+android/.signing/
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
