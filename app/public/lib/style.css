@@ -27,3 +27,7 @@ h1,h2,h3,p{margin:0}h1{font-size:23px;line-height:28px;font-weight:700}h2{font-s
 @media (prefers-reduced-motion:no-preference){.toast,.sheet{animation:up .18s ease-out}@keyframes up{from{transform:translateY(16px);opacity:.4}}}
 .rider .box{display:flex;flex-direction:column;gap:8px}
 @media print{body *{visibility:hidden}.printme,.printme *{visibility:visible}.printme{position:absolute;top:0;left:0;right:0;font-size:22px}.printme .btn{display:none}}
+.demo{position:sticky;top:0;z-index:4;background:var(--sunsoft);color:var(--ink);text-align:center;font-size:14px;line-height:20px;font-weight:600;padding:5px 12px 2px}.top{background:var(--blue);color:#fff;padding:16px 18px 14px;display:flex;flex-direction:column;gap:12px}.top .seg button{font-size:16px;padding:4px 2px 0;line-height:18px}
+.bell{position:relative;padding:0!important;display:flex;align-items:center;justify-content:center}.bell i{position:absolute;top:-6px;right:-6px;min-width:22px;height:22px;border-radius:11px;background:var(--sun);color:var(--ink);font:800 14px/23px Anek,system-ui,sans-serif;padding:0 5px}
+.btn.full{width:100%;padding:5px 4px 2px}.prog.thin{height:6px;margin-top:2px}.off{opacity:.6}.off b{text-decoration:line-through}.grn{color:var(--green)}.tap{border:0;text-align:left;width:100%}.tbl{display:grid;grid-template-columns:1fr auto auto;gap:8px 18px}.tbl>:nth-child(3n+2),.tbl>:nth-child(3n){text-align:right}.onpaper{display:none}
+@media print{.onpaper{display:block}.over{position:static;background:none}.sheet{max-height:none;overflow:visible}}

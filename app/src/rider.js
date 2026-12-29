@@ -1,6 +1,7 @@
 import { db, fail, now, today, int, sha } from './lib.js';
 import * as K from './core.js';
 import { stop } from './vendor.js';
+import { tell, says } from './notify.js';
 
 export async function load(env, me, id) { const r = await db(env).one(`SELECT * FROM riders WHERE id=? AND user_id=? AND active=1`, String(id || ''), me.id); if (!r) fail('removed', 'You are not a rider for this vendor', 403); return { r, v: await db(env).one('SELECT * FROM vendors WHERE id=?', r.vendor_id) }; }
 export async function board(env, { r, v }) {
@@ -22,7 +23,8 @@ export async function board(env, { r, v }) {
 export async function start(env, { r, v }, b) {
   const D = db(env), run = await D.one(`SELECT * FROM runs WHERE rider_id=? AND status<>'Closed' ORDER BY date LIMIT 1`, r.id); if (!run) fail('no_load', 'Your vendor has not given you jars yet', 409); if (run.loaded === run.confirmed && run.c_loaded === run.c_confirmed) fail('state', 'This load is already counted', 409);
   if (int(b.n ?? 0, 'full jars', 0, 2000) !== run.loaded - run.confirmed || int(b.c_n ?? 0, 'full cold jars', 0, 2000) !== run.c_loaded - run.c_confirmed) fail('count', 'Your count and the vendor’s count are different. Count again together', 409);
-  await D.batch([D.q(`UPDATE runs SET confirmed=loaded, c_confirmed=c_loaded, status='Out' WHERE id=?`, run.id), D.q(`UPDATE deliveries SET status=CASE kind WHEN 'pickup' THEN 'Out for pickup' ELSE 'Out for delivery' END WHERE rider_id=? AND date=? AND status='Scheduled'`, r.id, run.date)]); return {};
+  await D.batch([D.q(`UPDATE runs SET confirmed=loaded, c_confirmed=c_loaded, status='Out' WHERE id=?`, run.id), D.q(`UPDATE deliveries SET status=CASE kind WHEN 'pickup' THEN 'Out for pickup' ELSE 'Out for delivery' END WHERE rider_id=? AND date=? AND status='Scheduled'`, r.id, run.date)]);
+  await tell(env, (await D.all(`SELECT DISTINCT c.user_id FROM deliveries d JOIN customers c ON c.id=d.customer_id WHERE d.rider_id=? AND d.date=? AND d.status='Out for delivery' AND c.user_id IS NOT NULL`, r.id, run.date)).map((c) => says.coming(v, c))); return {};
 }
 // Each entry has its own ID made on the phone, so sending it twice is safe.
 export async function sync(env, { r, v }, b) {
@@ -34,7 +36,9 @@ export async function sync(env, { r, v }, b) {
       const d = await D.one('SELECT * FROM deliveries WHERE id=? AND vendor_id=?', String(e.delivery), v.id); if (!d) fail('not_found', 'This stop was not found', 404);
       const run = await D.one(`SELECT * FROM runs WHERE rider_id=? AND date=?`, r.id, d.date);
       if (!run || run.status !== 'Out') fail('no_run', run?.status === 'Closed' ? 'This day is already closed. Tell your vendor' : 'Count and start the trip first', 409); if (d.rider_id !== r.id) fail('moved', 'This stop was given to another rider. Tell your vendor', 409); if (d.status === 'Cancelled' || d.status === 'Skipped') fail('stopped', 'The vendor stopped this delivery. Tell your vendor', 409);
-      out.push({ id, ok: true, ...(await K.record(env, v, d, stop(e), { rider: r.id, run: run.id, entry: id })) });
+      const x = await K.record(env, v, d, stop(e), { rider: r.id, run: run.id, entry: id }); out.push({ id, ok: true, ...x });
+      const c = await D.one('SELECT name,user_id FROM customers WHERE id=?', d.customer_id), left = await D.one(`SELECT COUNT(*) n FROM deliveries WHERE rider_id=? AND date=? AND status IN ('Scheduled','Out for delivery','Out for pickup')`, r.id, d.date), paid = e.method === 'upi' ? (e.money || 0) + (e.deposit || 0) : 0;
+      await tell(env, says.stop(v, c, d, x), paid > 0 && says.upi(v, c, paid), !left.n && K.OPEN.includes(d.status) && says.riderDone(v, r)).catch((y) => console.error(y.stack || y));
     } catch (x) { if (/UNIQUE/.test(x.message)) out.push({ id, ok: true, again: true }); else if (x.status && x.status < 500) out.push({ id, ok: false, code: x.code, error: x.message }); else throw x; }
   }
   return { results: out };

@@ -12,7 +12,7 @@ One Cloudflare Worker serves everything:
 
 ## Run it on a computer
 
-You need Node 22 or newer. Make a file `app/.dev.vars` with two secrets of your own: `PEPPER=` and `ADMIN_KEY=` (24 letters or more). This file is never put on GitHub.
+You need Node 22 or newer. Make a file `app/.dev.vars` with secrets of your own: `PEPPER=` and `ADMIN_KEY=` (24 letters or more), and `VAPID=` for phone alerts. `VAPID` is a P-256 key as JSON with `x`, `y` and `d`. Without it the apps work, but send no phone alerts. This file is never put on GitHub.
 
 ```
 cd app
@@ -39,6 +39,25 @@ When you change a file in `public/`, also change `NAME` in `public/sw.js`, so ph
 - In the database, columns that start with `c_` are the cold jars. The old columns are the normal jars. `amount` is the money for both.
 - When a customer adds a kind of jar they did not have in their plan, its deposit is added once. A single extra jar or a one-day change does not add a deposit.
 
+## Demo mode
+
+`DEMO` in `wrangler.jsonc` is `1` now. The apps then show "Demo. No real money.", hide every real UPI ID and QR, and the Pay button only makes a demo entry. The apps never move money in any mode. Set `DEMO` to `0` only when real vendors start.
+
+## Money
+
+- **Dues:** who owes, how many days late, reminders, the day they said they will pay, discounts, and money that will not come.
+- **Costs:** by type, with costs that repeat every month, rider pay and advances, and suppliers paid later.
+- **Cash book:** cash and bank kept apart. The vendor counts the money, and the book writes down the difference.
+- **Profit:** sales less discounts and costs. Deposits and lost jar charges are shown apart and are never profit.
+- Nothing is erased. A wrong entry is cancelled and stays in the list.
+
+## Alerts and the clock
+
+- The server runs `src/clock.js` every minute. It sends waiting alerts. After 5 am it does the morning work in small parts: repeat costs, bills on the 1st, reminders and the vendor's daily summary. The vendor can turn these off in Settings.
+- An alert carries no text. The phone wakes up and asks our server what to show, so push companies never see names or money.
+- No alerts between 10 pm and 7 am. They wait for the morning.
+- On iPhone, alerts work only after the app is added to the Home Screen.
+
 ## Android apps
 
 The project in [`android/`](../android) makes three small apps. Each one opens its part of the live website full screen, so most changes reach phones without a new install.
@@ -60,7 +79,6 @@ The project in [`android/`](../android) makes three small apps. Each one opens i
 ## Not in this version
 
 - SMS OTP
-- Phone notifications
 - Photo as proof of delivery
 - Bills every 10 or 15 days
 - Loading customers from an Excel file

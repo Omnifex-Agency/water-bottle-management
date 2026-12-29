@@ -5,6 +5,7 @@ export const DEFAULTS = {
   upiId: '', payWhen: 'after', payDays: 7, ways: ['upi', 'cash'], riderDeposit: true, tooMany: 2, slots: ['7-9 am', '5-7 pm'], cutoffHour: 20, cutoffDay: 'before',
   changeRule: 'above', changeTimes: 2, autoApprove: false, proof: 'count', leave: true, disputeDays: 2, extra: true, bigMin: 20, advance: 50, bigBalance: 'before', quoteDays: 3,
   refund: [[7, 100], [2, 50]], noticeDays: 15, riderCollect: false, floorFrom: 2, source: 'fill', fillPerDay: 0, whatsapp: true, cold: true,
+  autoBill: true, autoRemind: true, dailyNews: true,
 };
 export const TERMS = ['price', 'deposit', 'lostCharge', 'floorCharge', 'coldPrice', 'coldDeposit', 'coldLostCharge'];
 export const settingsOf = (v) => ({ ...DEFAULTS, ...JSON.parse(v.settings || '{}') });
@@ -57,28 +58,30 @@ export const holding = (env, id) => db(env).one(`${HOLD} WHERE c.id=?`, id);
 export const holdings = async (env, vendorId, only = '', ...a) => new Map((await db(env).all(`${HOLD} WHERE c.vendor_id=? ${only}`, vendorId, ...a)).map((r) => [r.id, r]));
 
 // Payments always clear the oldest bill first. A bill below zero is credit.
-export function allocate(bills, paid, day) {
+// off is money the vendor let go. It lowers the bill, but it does not count as paid.
+export function allocate(bills, paid, day, off = 0) {
   let pool = paid; const out = [];
   for (const b of bills) if (b.amount < 0) pool -= b.amount;
   for (const b of [...bills].sort((x, y) => (x.due_date + x.created < y.due_date + y.created ? -1 : 1))) {
     const p = b.amount > 0 ? Math.min(pool, b.amount) : 0; pool -= p;
-    const left = Math.max(0, b.amount) - p;
-    out.push({ ...b, paid: p, left, status: left === 0 ? 'Paid' : b.due_date < day ? 'Overdue' : p > 0 ? 'Part paid' : 'Unpaid' });
+    const o = b.amount > 0 ? Math.min(off, b.amount - p) : 0; off -= o;
+    const left = Math.max(0, b.amount) - p - o;
+    out.push({ ...b, paid: p, off: o, left, status: left === 0 ? 'Paid' : b.due_date < day ? 'Overdue' : p + o > 0 ? 'Part paid' : 'Unpaid' });
   }
   return { bills: out, credit: pool, due: out.reduce((a, b) => a + b.left, 0), overdue: out.reduce((a, b) => a + (b.status === 'Overdue' ? b.left : 0), 0) };
 }
-const PAID = `SUM(CASE kind WHEN 'water' THEN amount WHEN 'refund' THEN -amount ELSE 0 END)`;
+const PAID = `SUM(CASE kind WHEN 'water' THEN amount WHEN 'refund' THEN -amount ELSE 0 END)`, OFF = `SUM(CASE WHEN kind IN ('discount','writeoff') THEN amount ELSE 0 END)`;
 export async function money(env, customerId) {
   const D = db(env);
-  const [bills, p] = await Promise.all([D.all('SELECT * FROM bills WHERE customer_id=?', customerId), D.one(`SELECT COALESCE(${PAID},0) n FROM payments WHERE customer_id=? AND order_id IS NULL AND status='Confirmed'`, customerId)]);
-  return allocate(bills, p.n, today(env));
+  const [bills, p] = await Promise.all([D.all('SELECT * FROM bills WHERE customer_id=?', customerId), D.one(`SELECT COALESCE(${PAID},0) n, COALESCE(${OFF},0) o FROM payments WHERE customer_id=? AND order_id IS NULL AND status='Confirmed'`, customerId)]);
+  return allocate(bills, p.n, today(env), p.o);
 }
 export async function moneyAll(env, vendorId) {
   const D = db(env), day = today(env), by = new Map();
-  const [bills, ps] = await Promise.all([D.all('SELECT * FROM bills WHERE vendor_id=?', vendorId), D.all(`SELECT customer_id, ${PAID} n FROM payments WHERE vendor_id=? AND order_id IS NULL AND status='Confirmed' GROUP BY customer_id`, vendorId)]);
-  for (const p of ps) by.set(p.customer_id, { bills: [], paid: p.n });
-  for (const b of bills) { if (!by.has(b.customer_id)) by.set(b.customer_id, { bills: [], paid: 0 }); by.get(b.customer_id).bills.push(b); }
-  return new Map([...by].map(([k, x]) => [k, allocate(x.bills, x.paid, day)]));
+  const [bills, ps] = await Promise.all([D.all('SELECT * FROM bills WHERE vendor_id=?', vendorId), D.all(`SELECT customer_id, ${PAID} n, ${OFF} o FROM payments WHERE vendor_id=? AND order_id IS NULL AND status='Confirmed' GROUP BY customer_id`, vendorId)]);
+  for (const p of ps) by.set(p.customer_id, { bills: [], paid: p.n, off: p.o });
+  for (const b of bills) { if (!by.has(b.customer_id)) by.set(b.customer_id, { bills: [], paid: 0, off: 0 }); by.get(b.customer_id).bills.push(b); }
+  return new Map([...by].map(([k, x]) => [k, allocate(x.bills, x.paid, day, x.off)]));
 }
 export const payWhen = (c, s) => c.pay_when || s.payWhen;
 
@@ -117,10 +120,11 @@ export async function makeBill(env, s, t, c, mode) {
   }
   if (!lines.length) { if (sql.length) await D.batch(sql); return null; }
   const due = when === 'each' ? day : addDays(day, s.payDays);
-  await D.batch([
-    D.q('INSERT INTO bills(id,vendor_id,customer_id,from_date,to_date,jars,c_jars,amount,prepaid,lines,due_date,created) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)', id, c.vendor_id, c.id, from ?? day, to, jars, cold, amount, prepaid, JSON.stringify(lines), due, now(env)),
-    ...ds.map((d) => D.q('UPDATE deliveries SET bill_id=? WHERE id=? AND bill_id IS NULL', id, d.id)), ...cs.map((x) => D.q('UPDATE charges SET bill_id=? WHERE id=? AND bill_id IS NULL', id, x.id)), ...sql]);
-  return id;
+  // Two people can ask for the same bill at the same moment (the vendor and the clock). Only the first one is saved.
+  const [first] = await D.batch([
+    D.q(`INSERT INTO bills(id,vendor_id,customer_id,from_date,to_date,jars,c_jars,amount,prepaid,lines,due_date,created) SELECT ?,?,?,?,?,?,?,?,?,?,?,? WHERE NOT EXISTS (SELECT 1 FROM deliveries WHERE id=? AND bill_id IS NOT NULL) AND NOT EXISTS (SELECT 1 FROM charges WHERE id=? AND bill_id IS NOT NULL) AND NOT EXISTS (SELECT 1 FROM bills WHERE customer_id=? AND ?=1 AND prepaid=1 AND settled=0 AND to_date>=?)`, id, c.vendor_id, c.id, from ?? day, to, jars, cold, amount, prepaid, JSON.stringify(lines), due, now(env), ds[0]?.id ?? '', cs[0]?.id ?? 0, c.id, prepaid, to),
+    ...ds.map((d) => D.q('UPDATE deliveries SET bill_id=?1 WHERE id=?2 AND bill_id IS NULL AND EXISTS (SELECT 1 FROM bills WHERE id=?1)', id, d.id)), ...cs.map((x) => D.q('UPDATE charges SET bill_id=?1 WHERE id=?2 AND bill_id IS NULL AND EXISTS (SELECT 1 FROM bills WHERE id=?1)', id, x.id)), ...sql]);
+  return first.meta.changes ? { id, amount, due } : null;
 }
 async function prepaidBill(env, c, d) {
   const rows = await db(env).all('SELECT * FROM bills WHERE customer_id=? AND prepaid=1 AND settled=0 AND to_date>=?', c.id, d);
@@ -236,7 +240,7 @@ export async function kpis(env, v, month) {
     D.one('SELECT COALESCE(SUM(n+c_n),0) n FROM lost_jars WHERE vendor_id=? AND date BETWEEN ? AND ?', v.id, a, b),
     D.one(`SELECT COALESCE(SUM(CASE WHEN kind='broken' THEN -(jars_full+jars_empty+c_full+c_empty) ELSE 0 END),0) broken, COALESCE(SUM(CASE WHEN kind='new' THEN jars_full+jars_empty ELSE 0 END),0) added FROM stock_log WHERE vendor_id=? AND date BETWEEN ? AND ?`, v.id, a, b),
     D.one(`SELECT COALESCE(SUM(MAX(missing,0)+MAX(c_missing,0)),0) missing, COALESCE(SUM(back_broken+c_back_broken),0) broken FROM runs WHERE vendor_id=? AND status='Closed' AND date BETWEEN ? AND ?`, v.id, a, b),
-    D.one('SELECT COALESCE(SUM(amount),0) n, COUNT(*) k FROM costs WHERE vendor_id=? AND date BETWEEN ? AND ?', v.id, a, b),
+    D.one('SELECT COALESCE(SUM(amount),0) n, COUNT(*) k FROM costs WHERE vendor_id=? AND cancelled=0 AND date BETWEEN ? AND ?', v.id, a, b),
     D.all(`SELECT * FROM orders WHERE vendor_id=? AND status IN ('Confirmed','Completed')`, v.id),
     D.all('SELECT customer_id, status, date FROM plan_log WHERE vendor_id=? AND date BETWEEN ? AND ?', v.id, a, b),
     D.one(`SELECT COUNT(*) n FROM customers WHERE vendor_id=? AND plan='Active'`, v.id)]);

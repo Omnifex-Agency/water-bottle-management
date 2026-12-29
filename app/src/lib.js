@@ -44,3 +44,4 @@ export const db = (env) => ({
   q: (q, ...a) => env.DB.prepare(q).bind(...a),
   batch: async (list) => { const l = list.filter(Boolean); return l.length ? env.DB.batch(l) : []; },
 });
+export const own = async (env, v, table, id) => (await db(env).one(`SELECT * FROM ${table} WHERE id=? AND vendor_id=?`, String(id), v.id)) || fail('not_found', 'Not found', 404);

@@ -1,8 +1,9 @@
-import { db, fail, uid, now, today, addDays, text, optText, int, oneOf, date, phone, monthStart } from './lib.js';
+import { db, fail, uid, now, today, addDays, text, optText, int, oneOf, date, phone, monthStart, own } from './lib.js';
 import * as K from './core.js';
 import { invite } from './auth.js';
+import * as B from './books.js';
+import { tell, says } from './notify.js';
 
-const own = async (env, v, table, id) => (await db(env).one(`SELECT * FROM ${table} WHERE id=? AND vendor_id=?`, String(id), v.id)) || fail('not_found', 'Not found', 404);
 const mark = (env, c, status) => db(env).q('INSERT INTO plan_log(vendor_id,customer_id,status,date) VALUES(?,?,?,?)', c.vendor_id, c.id, status, today(env));
 const boxes = (b) => ({ name: text(b.name, 'name', 60), address: optText(b.address, 'address'), landmark: optText(b.landmark, 'landmark'), floor: int(b.floor ?? 0, 'floor', 0, 100), lift: b.lift ? 1 : 0, leave_ok: b.leave_ok === false ? 0 : 1 });
 export const two = (b, cold, max = 200, min = 1) => { const qty = int(b.qty ?? 0, 'jars', 0, max), c_qty = int(b.c_qty ?? 0, 'cold jars', 0, max); if (qty + c_qty < min) fail('no_qty', 'Choose at least one jar'); if (c_qty && !cold) fail('no_cold', 'This vendor does not sell cold jars', 409); return { qty, c_qty }; };
@@ -11,18 +12,20 @@ export const planBoxes = (env, b, s, cold) => ({ ...two(b, cold), days: int(b.da
 const DONE_Q = `status IN ('Delivered','Partly delivered')`;
 
 export const get = {
+  ...B.get,
   async home(env, v) {
     const D = db(env), day = today(env); await K.expireOrders(env, v.id); await K.ensure(env, v.id, day);
-    const [d, m, cash, held, all, st, riders, needs, cs, tasks] = await Promise.all([
+    const [d, m, cash, held, all, st, riders, needs, cs, tasks, owe, promised] = await Promise.all([
       D.one(`SELECT COALESCE(SUM(given+c_given),0) jars, COALESCE(SUM(c_given),0) cold, COALESCE(SUM(CASE WHEN status NOT IN ('Skipped','Cancelled') AND kind<>'pickup' THEN qty+c_qty ELSE 0 END),0) plan, COALESCE(SUM(taken+c_taken),0) empties, COALESCE(SUM(status='Failed'),0) failed FROM deliveries WHERE vendor_id=? AND date=?`, v.id, day),
       D.one(`SELECT COALESCE(SUM(amount),0) n FROM payments WHERE vendor_id=? AND date=? AND kind='water' AND status='Confirmed'`, v.id, day),
-      D.one(`SELECT COALESCE((SELECT SUM(p.amount) FROM payments p JOIN runs r ON r.id=p.run_id WHERE p.vendor_id=? AND p.method='cash' AND p.status='Confirmed' AND r.status<>'Closed'),0) + COALESCE((SELECT SUM(cash_due-cash_got) FROM runs WHERE vendor_id=? AND status='Closed'),0) n`, v.id, v.id),
+      D.one(`SELECT COALESCE((SELECT SUM(p.amount) FROM payments p JOIN runs r ON r.id=p.run_id WHERE p.vendor_id=? AND p.method='cash' AND p.status='Confirmed' AND r.status<>'Closed'),0) n`, v.id),
       K.holdings(env, v.id), K.moneyAll(env, v.id), K.stock(env, v),
       D.all(`SELECT r.name, COUNT(*) n, SUM(d.status IN ('Delivered','Partly delivered','Failed','Collected','Partly collected')) done FROM deliveries d JOIN riders r ON r.id=d.rider_id WHERE d.vendor_id=? AND d.date=? AND d.status NOT IN ('Skipped','Cancelled') GROUP BY r.id`, v.id, day),
       D.one(`SELECT (SELECT COUNT(*) FROM customers WHERE vendor_id=?1 AND plan='Pending approval') plans, (SELECT COUNT(*) FROM orders WHERE vendor_id=?1 AND status='Requested') orders, (SELECT COUNT(*) FROM payments WHERE vendor_id=?1 AND status='Being checked') upi, (SELECT COUNT(*) FROM disputes WHERE vendor_id=?1 AND status='Waiting') disputes, (SELECT COUNT(*) FROM requests WHERE vendor_id=?1 AND status='Waiting') requests, (SELECT COUNT(*) FROM deliveries WHERE vendor_id=?1 AND status IN ('Scheduled','Out for delivery','Out for pickup') AND date<?2) late, (SELECT COUNT(*) FROM runs WHERE vendor_id=?1 AND status<>'Closed' AND date<?2) runs`, v.id, day),
-      D.all(`SELECT id,name,qty,c_qty FROM customers WHERE vendor_id=? AND plan='Active'`, v.id), D.one(`SELECT (SELECT COUNT(*) FROM customers WHERE vendor_id=?1) c, (SELECT COUNT(*) FROM riders WHERE vendor_id=?1 AND active=1) r`, v.id)]);
+      D.all(`SELECT id,name,qty,c_qty FROM customers WHERE vendor_id=? AND plan='Active'`, v.id), D.one(`SELECT (SELECT COUNT(*) FROM customers WHERE vendor_id=?1) c, (SELECT COUNT(*) FROM riders WHERE vendor_id=?1 AND active=1) r`, v.id), B.riderMoney(env, v.id), D.all('SELECT id FROM customers WHERE vendor_id=? AND promise<=?', v.id, day)]);
+    needs.promised = promised.filter((c) => all.get(c.id)?.due > 0).length;
     const s = K.settingsOf(v), t = await K.termsOf(env, v.id);
-    return { day, ...d, money: m.n, cashOut: cash.n, overdue: [...all.values()].reduce((a, x) => a + x.overdue, 0), stock: st, riders, needs, tooMany: K.tooMany(held, cs, s),
+    return { day, ...d, money: m.n, cashOut: cash.n + owe.reduce((a, r) => a + Math.max(0, Math.min(r.short, -r.owe)), 0), overdue: [...all.values()].reduce((a, x) => a + x.overdue, 0), stock: st, riders, needs, tooMany: K.tooMany(held, cs, s),
       setup: { price: t.on('price', day) != null, upi: !!s.upiId, customers: tasks.c > 0, riders: tasks.r > 0, stock: st.owned + st.cold.owned > 0 } };
   },
   month: (env, v, q) => K.kpis(env, v, /^\d{4}-(0[1-9]|1[0-2])$/.test(q.get('m') || '') ? q.get('m') : today(env).slice(0, 7)),
@@ -37,7 +40,8 @@ export const get = {
     return { customer: { ...c, app: !!c.user_id }, ...h, money: m, deliveries: ds, payments: ps, lost, price: K.priceFor(c, t, today(env)), lostCharge: t.on('lostCharge', today(env)) ?? 0, coldPrice: K.coldPriceFor(c, t, today(env)), coldLostCharge: t.on('coldLostCharge', today(env)) ?? 0, cold: K.coldOn(K.settingsOf(v), t, today(env)) };
   },
   async riders(env, v) {
-    return { riders: await db(env).all(`SELECT r.id,r.name,r.phone,r.capacity,r.active,r.user_id IS NOT NULL app, COALESCE((SELECT SUM(cash_due-cash_got) FROM runs x WHERE x.rider_id=r.id AND x.status='Closed'),0) short FROM riders r WHERE vendor_id=? ORDER BY active DESC, name`, v.id) };
+    const [l, m] = await Promise.all([db(env).all('SELECT id,name,phone,capacity,active,user_id IS NOT NULL app FROM riders WHERE vendor_id=? ORDER BY active DESC, name', v.id), B.riderMoney(env, v.id)]), M = new Map(m.map((r) => [r.id, r]));
+    return { riders: l.map((r) => ({ ...r, short: M.get(r.id).short, owe: M.get(r.id).owe })) };
   },
   async day(env, v, q) {
     const D = db(env), d = date(q.get('date') || today(env)), s = K.settingsOf(v); await K.ensure(env, v.id, d <= addDays(today(env), 7) ? d : today(env));
@@ -50,15 +54,14 @@ export const get = {
   },
   async stock(env, v) { return { cold: await sells(env, v), stock: await K.stock(env, v), log: await db(env).all('SELECT * FROM stock_log WHERE vendor_id=? ORDER BY id DESC LIMIT 30', v.id) }; },
   async money(env, v) {
-    const D = db(env), day = today(env), [all, cs, upi, refunds, costs, unbilled] = await Promise.all([K.moneyAll(env, v.id), D.all('SELECT id,name,phone FROM customers WHERE vendor_id=?', v.id),
+    const D = db(env), day = today(env), [all, cs, upi, refunds, unbilled] = await Promise.all([K.moneyAll(env, v.id), D.all('SELECT id,name,phone FROM customers WHERE vendor_id=?', v.id),
       D.all(`SELECT p.*, c.name FROM payments p JOIN customers c ON c.id=p.customer_id WHERE p.vendor_id=? AND p.status='Being checked' ORDER BY p.at`, v.id),
       D.all(`SELECT p.*, c.name FROM payments p JOIN customers c ON c.id=p.customer_id WHERE p.vendor_id=? AND p.kind IN ('refund','deposit_refund') ORDER BY p.at DESC LIMIT 15`, v.id),
-      D.all('SELECT * FROM costs WHERE vendor_id=? AND date>=? ORDER BY id DESC', v.id, monthStart(day)),
       D.one(`SELECT COUNT(DISTINCT customer_id) n, COALESCE(SUM(amount),0) amount FROM deliveries WHERE vendor_id=? AND bill_id IS NULL AND kind IN ('plan','extra') AND ${DONE_Q} AND date<?`, v.id, monthStart(day))]);
     const name = new Map(cs.map((c) => [c.id, c])), bills = [];
     for (const [id, x] of all) for (const b of x.bills) if (b.status !== 'Paid') bills.push({ ...b, name: name.get(id)?.name, phone: name.get(id)?.phone });
     bills.sort((a, b) => (a.due_date < b.due_date ? -1 : 1));
-    return { bills, upi, refunds, costs, unbilled, today: day };
+    return { bills, dues: await B.dues(env, v, all), upi, refunds, unbilled, upiId: K.settingsOf(v).upiId, autoBill: K.settingsOf(v).autoBill, today: day };
   },
   async inbox(env, v) {
     const D = db(env);
@@ -88,10 +91,11 @@ const RULES = {
   slots: (x) => (Array.isArray(x) && x.length > 0 && x.length < 7 ? [...new Set(x.map((y) => text(y, 'time', 30)))] : fail('bad_slots', 'Add at least one time')), cutoffHour: (x) => int(x, 'time', 0, 23), cutoffDay: (x) => oneOf(x, 'day', ['before', 'same']),
   changeRule: (x) => oneOf(x, 'rule', ['never', 'above', 'always']), changeTimes: (x) => int(x, 'number', 1, 20), autoApprove: Boolean, proof: (x) => oneOf(x, 'proof', ['count', 'code']), leave: Boolean, disputeDays: (x) => int(x, 'days', 0, 30), extra: Boolean,
   bigMin: (x) => int(x, 'jars', 1, 1000), advance: (x) => int(x, 'advance', 0, 100), bigBalance: (x) => oneOf(x, 'balance', ['before', 'after']), quoteDays: (x) => int(x, 'days', 1, 60), noticeDays: (x) => int(x, 'days', 0, 90), floorFrom: (x) => int(x, 'floor', 1, 50),
-  refund: (x) => (Array.isArray(x) && x.length <= 3 ? x.map((r) => [int(r[0], 'days', 0, 365), int(r[1], 'percent', 0, 100)]).sort((a, b) => b[0] - a[0]) : fail('bad_refund', 'Up to 3 steps')), source: (x) => oneOf(x, 'source', ['fill', 'buy', 'both']), fillPerDay: (x) => int(x, 'jars', 0, 100000), whatsapp: Boolean, cold: Boolean,
+  refund: (x) => (Array.isArray(x) && x.length <= 3 ? x.map((r) => [int(r[0], 'days', 0, 365), int(r[1], 'percent', 0, 100)]).sort((a, b) => b[0] - a[0]) : fail('bad_refund', 'Up to 3 steps')), source: (x) => oneOf(x, 'source', ['fill', 'buy', 'both']), fillPerDay: (x) => int(x, 'jars', 0, 100000), whatsapp: Boolean, cold: Boolean, autoBill: Boolean, autoRemind: Boolean, dailyNews: Boolean,
 };
 
 export const post = {
+  ...B.post,
   async setting(env, v, b, me) {
     const D = db(env), day = today(env), key = String(b.key);
     if (K.TERMS.includes(key)) {
@@ -99,6 +103,7 @@ export const post = {
       const from = old == null || (old === 0 && !['price', 'coldPrice'].includes(key) && !(await D.one(`SELECT id FROM customers WHERE vendor_id=? AND plan='Active' LIMIT 1`, v.id))) ? '2000-01-01' : addDays(day, K.settingsOf(v).noticeDays);
       await D.batch([D.q('DELETE FROM terms WHERE vendor_id=? AND key=? AND from_date>?', v.id, key, day), old !== val && D.q('INSERT INTO terms(vendor_id,key,value,from_date) VALUES(?,?,?,?)', v.id, key, val, from),
         D.q('INSERT INTO settings_log(vendor_id,key,old,new,from_date,user_id,at) VALUES(?,?,?,?,?,?,?)', v.id, key, old == null ? null : String(old), String(val), from < day ? day : from, me.id, now(env))]);
+      if ((key === 'price' || key === 'coldPrice') && old != null && old !== val) await tell(env, (await D.all(`SELECT user_id FROM customers WHERE vendor_id=? AND plan='Active' AND user_id IS NOT NULL AND ${key === 'price' ? 'qty>0 AND own_price' : 'c_qty>0 AND c_own_price'} IS NULL LIMIT 1000`, v.id)).map((c) => says.price(c, v, val, from, key === 'coldPrice')));
       return { from: from < day ? day : from };
     }
     if (!Object.hasOwn(RULES, key)) fail('bad_setting', 'This setting cannot be changed');
@@ -138,10 +143,10 @@ export const post = {
       if (act === 'approve' ? c.plan !== 'Pending approval' : !['None', 'Ended'].includes(c.plan)) fail('state', 'This plan has already changed', 409);
       const p = act === 'start' ? planBoxes(env, b, s, K.coldOn(s, t, day)) : { qty: c.qty, c_qty: c.c_qty, days: c.days, slot: c.slot, start: c.start_date > day ? c.start_date : addDays(day, 1) }, h = await K.holding(env, c.id); hasPrice(t, day, c, p);
       await D.batch([D.q(`UPDATE customers SET plan='Active',plan_reason=NULL,end_date=NULL,pause_from=NULL,pause_to=NULL,qty=?,c_qty=?,days=?,slot=?,start_date=?,deposit_due=?,rider_id=COALESCE(?,rider_id) WHERE id=?`, p.qty, p.c_qty, p.days, p.slot, p.start, h.jars || h.c_jars ? c.deposit_due : K.depositFor(t, day, p.qty, p.c_qty), b.rider_id ? (await own(env, v, 'riders', b.rider_id)).id : null, c.id), mark(env, c, 'Active')]);
-      await K.ensure(env, v.id, addDays(day, 7), c.id);
+      await K.ensure(env, v.id, addDays(day, 7), c.id); if (act === 'approve') await tell(env, says.planOk(v, c, true));
     } else if (act === 'refuse') {
       if (c.plan !== 'Pending approval') fail('state', 'This plan has already changed', 409);
-      await D.run(`UPDATE customers SET plan='Ended', plan_reason=? WHERE id=?`, text(b.reason, 'reason', 120), c.id);
+      await D.run(`UPDATE customers SET plan='Ended', plan_reason=? WHERE id=?`, text(b.reason, 'reason', 120), c.id); await tell(env, says.planOk(v, c, false, b.reason));
     } else await planAct(env, v, c, act, b);
     return {};
   },
@@ -166,7 +171,7 @@ export const post = {
   async 'rider/remove'(env, v, b) {
     const D = db(env), r = await own(env, v, 'riders', b.id);
     if (await D.one(`SELECT id FROM runs WHERE rider_id=? AND status<>'Closed'`, r.id)) fail('open_run', 'Close this rider’s day first', 409);
-    await D.batch([D.q('UPDATE riders SET active=0,user_id=NULL,invite_hash=NULL WHERE id=?', r.id), D.q(`UPDATE deliveries SET rider_id=NULL WHERE rider_id=? AND status='Scheduled'`, r.id), D.q('UPDATE customers SET rider_id=NULL WHERE rider_id=?', r.id)]);
+    await D.batch([D.q('UPDATE riders SET active=0,user_id=NULL,invite_hash=NULL WHERE id=?', r.id), D.q(`UPDATE deliveries SET rider_id=NULL WHERE rider_id=? AND status='Scheduled'`, r.id), D.q('UPDATE customers SET rider_id=NULL WHERE rider_id=?', r.id), D.q('UPDATE repeats SET active=0 WHERE vendor_id=? AND rider_id=?', v.id, r.id)]);
     return {};
   },
   async 'day/assign'(env, v, b) {
@@ -184,7 +189,7 @@ export const post = {
     const riding = run ? (await D.one('SELECT COALESCE(SUM(given+c_given),0) g FROM deliveries WHERE run_id=?', run.id)) : { g: 0 };
     if ((run ? run.loaded + run.c_loaded : 0) - riding.g + n + k > r.capacity) fail('too_heavy', `This vehicle can carry ${r.capacity} full jars`, 409);
     await D.batch([run ? D.q('UPDATE runs SET loaded=loaded+?, c_loaded=c_loaded+? WHERE id=?', n, k, run.id) : D.q('INSERT INTO runs(id,vendor_id,rider_id,date,loaded,c_loaded) VALUES(?,?,?,?,?,?)', uid(), v.id, r.id, day, n, k), D.q('UPDATE vendors SET jars_full=jars_full-?, c_full=c_full-? WHERE id=?', n, k, v.id)]);
-    return {};
+    await tell(env, says.load(r, n, k)); return {};
   },
   async 'day/unload'(env, v, b) {
     const D = db(env), run = await own(env, v, 'runs', b.run), n = run.loaded - run.confirmed, k = run.c_loaded - run.c_confirmed;
@@ -197,13 +202,13 @@ export const post = {
     if (d.date > today(env)) fail('future', 'This day has not come yet', 409);
     if (['Skipped', 'Cancelled'].includes(d.status)) fail('state', 'This stop is skipped or cancelled', 409);
     const e = stop(b), run = d.run_id ? await D.one('SELECT * FROM runs WHERE id=?', d.run_id) : d.rider_id ? await D.one(`SELECT * FROM runs WHERE rider_id=? AND date=? AND status='Out'`, d.rider_id, d.date) : null;
-    if (run && run.status !== 'Closed') return K.record(env, v, d, { ...e, code: d.code }, { rider: run.rider_id, run: run.id });
+    if (run && run.status !== 'Closed') return told(env, v, d, await K.record(env, v, d, { ...e, code: d.code }, { rider: run.rider_id, run: run.id }));
     if (run) fail('closed', 'This day is closed. Correct the count from the customer page', 409);
     const redo = K.DONE.includes(d.status), g = e.given - (redo ? d.given : 0), k = e.taken - (redo ? d.taken : 0), cg = e.c_given - (redo ? d.c_given : 0), ck = e.c_taken - (redo ? d.c_taken : 0);
     if (g > v.jars_full) fail('no_jars', `Only ${v.jars_full} full jars are in your store`, 409); if (cg > v.c_full) fail('no_jars', `Only ${v.c_full} full cold jars are in your store`, 409);
     const r = await K.record(env, v, d, { ...e, code: d.code }, {});
     await D.run('UPDATE vendors SET jars_full=jars_full-?, jars_empty=jars_empty+?, c_full=c_full-?, c_empty=c_empty+? WHERE id=?', g, k, cg, ck, v.id);
-    return r;
+    return told(env, v, d, r);
   },
   async 'day/skip'(env, v, b) {
     const D = db(env), d = await own(env, v, 'deliveries', b.id), act = oneOf(b.action, 'action', ['skip', 'undo', 'cancel', 'move', 'qty']);
@@ -242,7 +247,7 @@ export const post = {
   async 'bills/make'(env, v, b) {
     const D = db(env), s = K.settingsOf(v), t = await K.termsOf(env, v.id), after = String(b.after || ''), one = b.id ? await own(env, v, 'customers', b.id) : null;
     const cs = one ? [one] : await D.all('SELECT * FROM customers WHERE vendor_id=? AND id>? ORDER BY id LIMIT 7', v.id, after); let made = 0;
-    for (const c of cs) if (await K.makeBill(env, s, t, c, one ? 'now' : 'month')) made++;
+    const news = []; for (const c of cs) { const x = await K.makeBill(env, s, t, c, one ? 'now' : 'month'); if (x) { made++; if (x.amount > 0) news.push(says.bill(v, c, x)); } } await tell(env, news);
     return { made, next: !one && cs.length === 7 ? cs[6].id : null };
   },
   async 'payment/add'(env, v, b) {
@@ -252,11 +257,13 @@ export const post = {
     if (!o && kind === 'refund' && amount > (await K.money(env, c.id)).credit) fail('too_much', 'This is more than the credit', 409);
     if (o && kind === 'refund' && amount > (await K.orderMoney(env, o)).net) fail('too_much', 'This is more than the money to return', 409);
     await db(env).run(`INSERT INTO payments(id,vendor_id,customer_id,order_id,kind,method,amount,status,ref,date,at) VALUES(?,?,?,?,?,?,?,'Confirmed',?,?,?)`, uid(), v.id, c.id, o?.id ?? null, kind, oneOf(b.method, 'method', ['cash', 'upi', 'bank']), amount, optText(b.ref, 'reference', 40), today(env), now(env));
+    if (kind === 'water' && c.promise) await db(env).run('UPDATE customers SET promise=NULL WHERE id=?', c.id);
+    await tell(env, /refund/.test(kind) ? says.back(v, c, amount) : says.payOk(v, c, true, amount));
     if (o) await confirmIfPaid(env, o.id); return {};
   },
   async 'payment/decide'(env, v, b) {
     const D = db(env), p = await own(env, v, 'payments', b.id); if (p.status !== 'Being checked') fail('state', 'This payment is already decided', 409);
-    await D.run('UPDATE payments SET status=?, date=? WHERE id=?', b.ok === true ? 'Confirmed' : 'Not found', b.ok === true ? today(env) : p.date, p.id);
+    await D.run('UPDATE payments SET status=?, date=? WHERE id=?', b.ok === true ? 'Confirmed' : 'Not found', b.ok === true ? today(env) : p.date, p.id); await tell(env, says.payOk(v, await own(env, v, 'customers', p.customer_id), b.ok === true, p.amount));
     if (p.order_id && b.ok === true) await confirmIfPaid(env, p.order_id); return {};
   },
   async 'request/decide'(env, v, b) {
@@ -268,16 +275,14 @@ export const post = {
       if (r.kind === 'change') { const x = await D.run(`UPDATE deliveries SET qty=?, c_qty=?, custom=1 WHERE customer_id=? AND date=? AND kind='plan' AND status='Scheduled'`, r.qty, r.c_qty, c.id, r.date); if (!x.meta.changes) fail('state', 'This delivery has already gone out', 409); }
       if (r.kind === 'plan') { await D.batch([await K.changePlan(env, await K.termsOf(env, v.id), c, r)]); await K.replan(env, K.settingsOf(v), { ...c, qty: r.qty, c_qty: r.c_qty }); }
     }
-    await D.run('UPDATE requests SET status=?, reason=? WHERE id=?', b.ok === true ? 'Accepted' : 'Declined', b.ok === true ? null : text(b.reason, 'reason', 120), r.id); return {};
+    await D.run('UPDATE requests SET status=?, reason=? WHERE id=?', b.ok === true ? 'Accepted' : 'Declined', b.ok === true ? null : text(b.reason, 'reason', 120), r.id); await tell(env, says.wantOk(v, await own(env, v, 'customers', r.customer_id), b.ok === true, b.reason)); return {};
   },
   async 'dispute/decide'(env, v, b) {
     const D = db(env), x = await own(env, v, 'disputes', b.id); if (x.status !== 'Waiting') fail('state', 'This is already decided', 409);
     if (b.ok === true) await K.correct(env, v, await own(env, v, 'deliveries', x.delivery_id), counts({ given: b.given ?? x.given, taken: b.taken ?? x.taken, c_given: b.c_given ?? x.c_given, c_taken: b.c_taken ?? x.c_taken }));
-    await D.run('UPDATE disputes SET status=?, reason=? WHERE id=?', b.ok === true ? 'Accepted' : 'Refused', b.ok === true ? null : text(b.reason, 'reason', 120), x.id); return {};
+    await D.run('UPDATE disputes SET status=?, reason=? WHERE id=?', b.ok === true ? 'Accepted' : 'Refused', b.ok === true ? null : text(b.reason, 'reason', 120), x.id); await tell(env, says.wrongOk(v, await own(env, v, 'customers', x.customer_id), b.ok === true, b.reason)); return {};
   },
   async 'delivery/correct'(env, v, b) { await K.correct(env, v, await own(env, v, 'deliveries', b.id), counts(b)); return {}; },
-  async 'cost/add'(env, v, b) { await db(env).run('INSERT INTO costs(vendor_id,date,note,amount) VALUES(?,?,?,?)', v.id, today(env), text(b.note, 'what it was for', 80), int(b.amount, 'amount', 1, 1e9)); return {}; },
-  async 'cost/remove'(env, v, b) { await db(env).run('DELETE FROM costs WHERE id=? AND vendor_id=?', int(b.id, 'cost'), v.id); return {}; },
 
   async 'order/quote'(env, v, b) {
     const D = db(env), o = await own(env, v, 'orders', b.id), s = K.settingsOf(v); if (!['Requested', 'Quoted', 'Expired'].includes(o.status) || o.accepted) fail('state', 'This order has already changed', 409);
@@ -286,10 +291,10 @@ export const post = {
     if (short > 0 && !optText(b.short, 'reason')) fail('short', `You are ${short} jars short. Write how you will get them`, 409);
     const limit = Date.parse(addDays(o.date, -2) + 'T12:30:00Z'), wish = now(env) + (b.hours ? int(b.hours, 'hours', 1, 240) : s.quoteDays * 24) * 36e5, until = b.hours ? Math.min(wish, Date.parse(o.date + 'T00:00:00Z') - 5.5 * 36e5) : Math.min(wish, limit);
     if (until <= now(env)) fail('need_hours', 'The event is very soon. Pick for how many hours the quote is valid', 409);
-    await D.run(`UPDATE orders SET status='Quoted',price=?,deposit=?,lost_charge=?,c_price=?,c_deposit=?,c_lost_charge=?,advance_pct=?,balance_when=?,pickup_date=?,trips=?,quote_until=?,refund=?,short_reason=? WHERE id=?`, price, dep, lost, cp, cd, cl, adv, s.bigBalance, pick, trips, until, JSON.stringify(s.refund), optText(b.short, 'reason') || null, o.id); return { until };
+    await D.run(`UPDATE orders SET status='Quoted',price=?,deposit=?,lost_charge=?,c_price=?,c_deposit=?,c_lost_charge=?,advance_pct=?,balance_when=?,pickup_date=?,trips=?,quote_until=?,refund=?,short_reason=? WHERE id=?`, price, dep, lost, cp, cd, cl, adv, s.bigBalance, pick, trips, until, JSON.stringify(s.refund), optText(b.short, 'reason') || null, o.id); await tell(env, says.quote(v, await own(env, v, 'customers', o.customer_id), o)); return { until };
   },
-  async 'order/decline'(env, v, b) { const o = await own(env, v, 'orders', b.id); if (!['Requested', 'Quoted'].includes(o.status) || o.accepted) fail('state', 'This order has already changed', 409); await db(env).run(`UPDATE orders SET status='Declined', reason=? WHERE id=?`, text(b.reason, 'reason', 120), o.id); return {}; },
-  async 'order/cancel'(env, v, b) { const o = await own(env, v, 'orders', b.id); await cancelOrder(env, o, 100, 'Vendor: ' + text(b.reason, 'reason', 120)); return {}; },
+  async 'order/decline'(env, v, b) { const o = await own(env, v, 'orders', b.id); if (!['Requested', 'Quoted'].includes(o.status) || o.accepted) fail('state', 'This order has already changed', 409); await db(env).run(`UPDATE orders SET status='Declined', reason=? WHERE id=?`, text(b.reason, 'reason', 120), o.id); await tell(env, says.eventNo(v, await own(env, v, 'customers', o.customer_id), o, b.reason)); return {}; },
+  async 'order/cancel'(env, v, b) { const o = await own(env, v, 'orders', b.id); await cancelOrder(env, o, 100, 'Vendor: ' + text(b.reason, 'reason', 120)); await tell(env, says.eventNo(v, await own(env, v, 'customers', o.customer_id), o, b.reason)); return {}; },
   async 'order/lost'(env, v, b) {
     const D = db(env), o = await own(env, v, 'orders', b.id), m = await K.orderMoney(env, o), n = int(b.n ?? 0, 'jars', 0, 1000), k = int(b.c_n ?? 0, 'cold jars', 0, 1000); if (o.status !== 'Confirmed' || m.open || n + k < 1 || n > m.out || k > m.c_out) fail('state', 'Count the jars that came back first', 409);
     await D.batch([D.q('UPDATE orders SET lost=lost+?, c_lost=c_lost+? WHERE id=?', n, k, o.id), D.q('INSERT INTO lost_jars(vendor_id,customer_id,order_id,n,c_n,charge,note,date) VALUES(?,?,?,?,?,?,?,?)', v.id, o.customer_id, o.id, n, k, n * o.lost_charge + k * o.c_lost_charge, 'event', today(env))]); return {};
@@ -300,6 +305,7 @@ export const post = {
     await D.batch([D.q(`UPDATE orders SET status='Completed' WHERE id=?`, o.id), D.q(`UPDATE deliveries SET status='Cancelled' WHERE order_id=? AND status IN ('Scheduled','Out for pickup')`, o.id)]); return {};
   },
 };
+const told = async (env, v, d, r) => { await tell(env, says.stop(v, await own(env, v, 'customers', d.customer_id), d, r)); return r; };
 const sells = async (env, v) => K.coldOn(K.settingsOf(v), await K.termsOf(env, v.id), today(env));
 const counts = (b) => ({ given: int(b.given, 'full jars', 0, 500), taken: int(b.taken, 'empty jars', 0, 500), ...(b.c_given == null ? {} : { c_given: int(b.c_given, 'full cold jars', 0, 500), c_taken: int(b.c_taken ?? 0, 'empty cold jars', 0, 500) }) });
 export const stop = (b) => ({ c_given: int(b.c_given ?? 0, 'full cold jars', 0, 500), c_taken: int(b.c_taken ?? 0, 'empty cold jars', 0, 500), c_broken: int(b.c_broken ?? 0, 'broken cold jars', 0, 500), given: int(b.given, 'full jars', 0, 500), taken: int(b.taken, 'empty jars', 0, 500), broken: int(b.broken ?? 0, 'broken jars', 0, 500), other: int(b.other ?? 0, 'other brand jars', 0, 500), money: int(b.money ?? 0, 'money', 0, 1e8), deposit: int(b.deposit ?? 0, 'deposit', 0, 1e8), method: oneOf(b.method ?? 'cash', 'method', ['cash', 'upi']), reason: b.reason ? text(b.reason, 'reason', 60) : null, code: b.code == null ? null : String(b.code).slice(0, 8) });
@@ -319,6 +325,6 @@ export async function planAct(env, v, c, act, b) {
   else {
     const sql = [D.q(`UPDATE customers SET plan='Ended', end_date=? WHERE id=?`, day, c.id), mark(env, c, 'Ended'), D.q(`UPDATE deliveries SET status='Cancelled' WHERE customer_id=? AND status='Scheduled' AND order_id IS NULL`, c.id), D.q(`UPDATE requests SET status='Declined', reason='Plan ended' WHERE customer_id=? AND status='Waiting'`, c.id)], h = await K.holding(env, c.id);
     if (h.jars > 0 || h.c_jars > 0) sql.push(D.q(`INSERT INTO deliveries(id,vendor_id,customer_id,kind,date,slot,qty,c_qty,custom,rider_id) VALUES(?,?,?,'pickup',?,?,?,?,1,?)`, uid(), v.id, c.id, addDays(day, 1), c.slot, Math.max(0, h.jars), Math.max(0, h.c_jars), c.rider_id));
-    await D.batch(sql); await K.makeBill(env, s, await K.termsOf(env, v.id), { ...c, plan: 'Ended' }, 'final');
+    await D.batch(sql); const x = await K.makeBill(env, s, await K.termsOf(env, v.id), { ...c, plan: 'Ended' }, 'final'); if (x?.amount > 0) await tell(env, says.bill(v, c, x));
   }
 }
