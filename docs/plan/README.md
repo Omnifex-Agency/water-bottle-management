@@ -6,6 +6,8 @@ Status: the first version is built. Some parts differ from this plan. See [what 
 
 We make a platform for people who supply 20 litre water jars in India, and give it to many vendors. The jar size is fixed. Almost everything else is the vendor's choice: price, payment time, deposit, delivery times and rules.
 
+**Added later:** there are two kinds of jar, normal and cold (a thick insulated jar). They are counted apart, and each has its own price, deposit and lost jar charge. One customer can take both. Where this plan says "jar", the same rule holds for both kinds.
+
 - **Monthly customers** get regular jars and a board to skip, pause, change and see the bill.
 - **One-time big orders** (weddings, events) get a quote, an advance, planned trips and empty jar collection.
 

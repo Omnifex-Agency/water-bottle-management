@@ -32,6 +32,13 @@ Run the tests with `npm test`.
 
 When you change a file in `public/`, also change `NAME` in `public/sw.js`, so phones drop the old copy.
 
+## Two kinds of jar
+
+- A vendor starts selling cold jars by setting **Price per cold jar** in Settings. Until then the apps show nothing about cold jars.
+- One stop, one bill and one event order can hold both kinds. The counts never mix.
+- In the database, columns that start with `c_` are the cold jars. The old columns are the normal jars. `amount` is the money for both.
+- When a customer adds a kind of jar they did not have in their plan, its deposit is added once. A single extra jar or a one-day change does not add a deposit.
+
 ## What changed from the plan
 
 - **Web apps, not Flutter.** People install them from the website, on Android and iPhone. Play Store versions can be made later from the same apps.
