@@ -16,7 +16,8 @@ const ERR = {
 export class ApiError extends Error { constructor(code, msg, status) { super((hi && ERR[code]) || (hi && code?.startsWith('bad_') ? 'यह जाँचें: ' + msg.replace('Check: ', '') : msg)); this.code = code; this.status = status; } }
 export async function api(path, body) {
   let r;
-  try { r = await fetch('/api/' + path, body ? { method: 'POST', headers: { 'content-type': 'application/json', 'x-app': '1' }, body: JSON.stringify(body) } : {}); } catch { throw new ApiError('offline', 'No network. Try again', 0); }
+  const mine = { 'x-for': location.pathname.split('/')[1] };
+  try { r = await fetch('/api/' + path, body ? { method: 'POST', headers: { 'content-type': 'application/json', 'x-app': '1', ...mine }, body: JSON.stringify(body) } : { headers: mine }); } catch { throw new ApiError('offline', 'No network. Try again', 0); }
   const j = await r.json().catch(() => ({ error: 'Something went wrong. Please try again', code: 'server' }));
   if (!r.ok) throw new ApiError(j.code, j.error, r.status); return j;
 }
@@ -39,10 +40,14 @@ let demo = false; export const isDemo = () => demo;
 const P = 'M8 1h6v4l3.6 2.8A3.6 3.6 0 0 1 19 10.6V24a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V10.6a3.6 3.6 0 0 1 1.4-2.8L8 5z';
 const CP = 'M6 2h10v4h2a2 2 0 0 1 2 2v17a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h2z';
 export const Jar = ({ full, cold, h = 36 }) => cold ? html`<svg width=${(h * 22) / 28} height=${h} viewBox="0 0 22 28" aria-hidden="true" style="flex:none"><path d=${CP} fill=${full ? '#0B6675' : 'none'} stroke=${full ? '#0B6675' : '#0E2233'} stroke-width="1.6"/><path d="M11 11.5v10M6.7 14l8.6 5M15.3 14l-8.6 5" stroke=${full ? '#fff' : '#0E2233'} stroke-width="1.5" stroke-linecap="round"/></svg>` : html`<svg width=${(h * 22) / 28} height=${h} viewBox="0 0 22 28" aria-hidden="true" style="flex:none"><path d=${P} fill=${full ? '#0A5AA8' : 'none'} stroke=${full ? '#0A5AA8' : '#0E2233'} stroke-width="1.6"/><path d="M3 14.5h16M3 19.5h16" stroke=${full ? '#fff' : '#0E2233'} stroke-width="1.3"/></svg>`;
+// Other people change things while this screen is open. So it looks again by itself.
+const fresh = new Set(), LIVE = /^(vendor\/(home|day|inbox|orders|riders|jars)|customer\/board)\b/;
+export function useFresh(f, always) { const r = useRef(); r.current = f; useEffect(() => { const x = { go: () => r.current(), always }; fresh.add(x); return () => fresh.delete(x); }, [always]); }
+const lookAgain = (all) => fresh.forEach((x) => (all || x.always) && x.go());
 export function useLoad(path) {
   const [s, set] = useState({}), n = useRef(0);
   const reload = useCallback(async () => { const k = ++n.current; if (!path) return; try { const data = await api(path); if (k === n.current) set({ data }); } catch (err) { if (k === n.current) set((o) => ({ ...o, err })); } }, [path]);
-  useEffect(() => { set({}); reload(); }, [reload]); return { ...s, reload };
+  useEffect(() => { set({}); reload(); }, [reload]); useFresh(reload, LIVE.test(path || '')); return { ...s, reload };
 }
 export const Wait = ({ x, children }) => (x.data ? children(x.data) : x.err ? html`<div class="card warn"><p>${x.err.message}</p><button class="btn" onClick=${x.reload}>${T('Try again', 'फिर कोशिश करें')}</button></div>` : html`<p class="mut" role="status">${T('Loading', 'खुल रहा है')}</p>`);
 // A button that waits for its job, and shows the error if it fails.
@@ -100,7 +105,7 @@ async function alertsOn(ask) {
   await api('push/on', { endpoint: sub.endpoint, lang: hi ? 'hi' : 'en' }); return p;
 }
 const refreshAlerts = () => { if (canAlert() && Notification.permission === 'granted') alertsOn(false).catch(() => {}); };
-async function alertsOff() { if (!canAlert()) return; const reg = await navigator.serviceWorker.getRegistration(), sub = await reg?.pushManager.getSubscription(); if (sub) { await api('push/off', { endpoint: sub.endpoint }).catch(() => {}); await sub.unsubscribe().catch(() => {}); } }
+async function alertsOff() { if (!canAlert()) return; const reg = await navigator.serviceWorker.getRegistration(), sub = await reg?.pushManager.getSubscription(); if (sub) { const r = await api('push/off', { endpoint: sub.endpoint }).catch(() => null); if (r && !r.left) await sub.unsubscribe().catch(() => {}); } }
 const askAlerts = async () => { let p; try { p = await alertsOn(true); } catch (e) { throw e instanceof ApiError ? e : new Error(T('This browser did not allow alerts. Try in Chrome.', 'इस ब्राउज़र ने सूचना की इजाज़त नहीं दी। Chrome में खोलें।')); } toast(p === 'granted' ? T('Alerts are on', 'सूचना चालू है') : T('Alerts are blocked. Allow notifications for this app in your phone settings.', 'सूचना बंद है। फ़ोन की सेटिंग में इस ऐप को इजाज़त दें।')); redraw(); };
 export function Alerts() {
   const [no, setNo] = useState(store.get('noalerts', false)); if (no || !canAlert() || Notification.permission !== 'default') return null;
@@ -113,17 +118,19 @@ function News({ list, close }) {
 }
 export function mount(role, App) {
   function Root() {
-    const [, tick] = useState(0), [me, setMe] = useState(role === 'rider' ? store.get('me:rider') : null), [err, setErr] = useState(null), [msg, setMsg] = useState(null), [list, setList] = useState(null), timer = useRef();
+    const [, tick] = useState(0), [me, setMe] = useState(role === 'rider' ? store.get('me:rider') : null), [err, setErr] = useState(null), [msg, setMsg] = useState(null), [list, setList] = useState(null), timer = useRef(), signedIn = useRef(false), waiting = useRef(false);
     redraw = () => tick((n) => n + 1); say = (m) => { setMsg(m); clearTimeout(timer.current); timer.current = setTimeout(() => setMsg(null), 4500); };
     const getNews = async () => { try { news = (await api('notices?app=' + role)).list; redraw(); } catch { /* the next look gets it */ } };
     showNews = async () => { await getNews(); setList(news); if (news.some((n) => !n.seen)) api('notices/seen', { app: role, id: news[0].id }).then(() => { news = news.map((n) => ({ ...n, seen: 1 })); redraw(); }).catch(() => {}); };
-    const load = async () => { try { const m = await api('me'); setErr(null); demo = !!m.demo; setMe(m); getNews(); refreshAlerts(); if (role === 'rider') store.set('me:rider', m); } catch (e) { if (e.status === 401) { store.del('me:rider'); setMe(false); } else setErr(e); } };
+    const load = async (again) => { try { const m = await api('me'); setErr(null); demo = !!m.demo; setMe(m); getNews(); if (!again) refreshAlerts(); if (role === 'rider') store.set('me:rider', m); } catch (e) { if (e.status === 401) { store.del('me:rider'); setMe(false); } else setErr(e); } };
     useEffect(() => {
       if (role === 'rider' && me) demo = !!me.demo;
       load().then(() => { const p = new URLSearchParams(location.search).get('open'); if (p) { history.replaceState(null, '', location.pathname); setTimeout(() => opener(p), 0); } });
-      const see = () => document.visibilityState === 'visible' && getNews(), hear = (e) => e.data === 'news' && getNews(); document.addEventListener('visibilitychange', see); navigator.serviceWorker?.addEventListener('message', hear);
+      const now = () => { load(true); lookAgain(true); }, see = () => document.visibilityState === 'visible' && now(), hear = (e) => e.data === 'news' && now();
+      setInterval(async () => { if (document.visibilityState !== 'visible' || !signedIn.current) return; const top = news[0]?.id; await getNews(); if (news[0]?.id !== top || waiting.current) now(); else lookAgain(false); }, 30000); document.addEventListener('visibilitychange', see); navigator.serviceWorker?.addEventListener('message', hear);
     }, []);
-    return html`${me?.demo && html`<p class="demo">${T('Demo. No real money.', 'यह डेमो है। असली पैसे नहीं।')}</p>`}${me ? html`<${App} me=${me} refresh=${load}/>` : me === false ? html`<${Login} role=${role} done=${load}/>` : err ? html`<div class="app"><main class="main"><${Wait} x=${{ err, reload: load }}/></main></div>` : html`<div class="app"></div>`}${list && html`<${News} list=${list} close=${() => setList(null)}/>`}${msg && html`<div class="toast" role="alert">${msg}</div>`}`;
+    signedIn.current = !!me; waiting.current = role === 'vendor' && me?.vendor?.status === 'Applied';
+    return html`${me?.demo && html`<p class="demo">${T('Demo. No real money.', 'यह डेमो है। असली पैसे नहीं।')}</p>`}${me ? html`<${App} me=${me} refresh=${() => load()}/>` : me === false ? html`<${Login} role=${role} done=${() => load()}/>` : err ? html`<div class="app"><main class="main"><${Wait} x=${{ err, reload: () => load() }}/></main></div>` : html`<div class="app"></div>`}${list && html`<${News} list=${list} close=${() => setList(null)}/>`}${msg && html`<div class="toast" role="alert">${msg}</div>`}`;
   }
   render(html`<${Root}/>`, document.getElementById('root'));
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});

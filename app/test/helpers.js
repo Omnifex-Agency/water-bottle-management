@@ -20,8 +20,10 @@ export async function start(day = '2027-01-01', hour = 21) {
     },
   };
   T.at(day, hour);
+  // Both licences, as if the vendor had sent them.
+  T.papers = (ph) => T.sql(`INSERT INTO vendor_docs(vendor_id,kind,number,photo,at) SELECT id,k.column1,'12345678901234',x'ffd8ff',0 FROM vendors, (VALUES('fssai'),('municipal')) k WHERE phone=?`, ph);
   T.vendor = async (phone = '9800000001', business = 'ABC Water') => {
-    const v = T.app(); await v.post('auth/apply', { phone, pin: '482913', name: 'Asha', business, city: 'Pune', size: 100, agree: true });
+    const v = T.app(); await v.post('auth/apply', { phone, pin: '482913', name: 'Asha', business, city: 'Pune', size: 100, agree: true }); await T.papers(phone);
     const a = T.app(), h = { 'x-admin-key': env.ADMIN_KEY }, l = await a.try('GET', 'admin/list', null, h), row = l.vendors.find((x) => x.name === business); await a.post('admin/vendor', { id: row.id, action: 'approve' }, h); v.code = row.code; return v;
   };
   return T;

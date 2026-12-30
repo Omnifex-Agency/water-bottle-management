@@ -6,6 +6,7 @@ import * as C from './customer.js';
 import * as R from './rider.js';
 import * as B from './books.js';
 import * as N from './notify.js';
+import * as P from './papers.js';
 import { tick } from './clock.js';
 
 const json = (o, status = 200, cookie) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', ...(cookie ? { 'set-cookie': cookie } : {}) } });
@@ -13,10 +14,15 @@ async function limit(env, name, req) { if (env.AUTH_LIMIT && !(await env.AUTH_LI
 
 async function api(req, env, url) {
   const p = url.pathname.slice(5), isPost = req.method === 'POST'; let b = {};
+  // A licence photo comes as a plain file, not as JSON.
+  if (p === 'vendor-paper' && isPost) { if (req.headers.get('x-app') !== '1') fail('bad_request', 'Bad request', 403); await limit(env, 'paper', req); env.app = 'vendor'; const u = await A.userOf(env, req); if (!u) fail('login', 'Please sign in', 401); await P.save(env, u, req, url); return json({ ok: true }); }
   if (isPost) { if (req.headers.get('x-app') !== '1') fail('bad_request', 'Bad request', 403); const raw = await req.text(); if (raw.length > 60000) fail('too_big', 'Too much data', 413); try { b = JSON.parse(raw || '{}'); } catch { fail('bad_json', 'Bad request'); } if (!b || typeof b !== 'object' || Array.isArray(b)) fail('bad_json', 'Bad request'); } else if (req.method !== 'GET') fail('method', 'Not allowed', 405);
-  if (p.startsWith('admin/') && (isPost || p === 'admin/list')) { const r = await admin(env, req, p.slice(6), b, () => limit(env, 'admin', req)); return json(r.body, 200, r.cookie); }
+  if (p.startsWith('admin/') && (isPost || p === 'admin/list' || p === 'admin/doc')) { const r = await admin(env, req, p.slice(6), isPost ? b : url.searchParams, () => limit(env, 'admin', req)); if (r instanceof Response) return r; return json(r.body, 200, r.cookie); }
   if (p === 'shop' && !isPost) { const v = await db(env).one(`SELECT name,city,code,phone,settings FROM vendors WHERE code=? AND status='Active'`, String(url.searchParams.get('code') || '').toUpperCase()); if (!v) fail('no_vendor', 'Code not found. Ask your vendor', 404); return json({ name: v.name, city: v.city, code: v.code, phone: JSON.parse(v.settings).whatsapp === false ? null : v.phone }); }
   if (p === 'delete-request' && isPost) { await limit(env, 'del', req); await db(env).run('INSERT INTO deletion_requests(phone,at) VALUES(?,?)', phone(b.phone), now(env)); return json({ ok: true }); }
+  env.app = A.appOf(req); env.everyone = (but) => A.everyone(env, req, but);
+  // The phone asks this when an alert comes. It is for everyone signed in on the phone.
+  if (p === 'push/new' && isPost) { const us = await env.everyone(); if (!us.length) fail('login', 'Please sign in', 401); return json(await N.fresh(env, us, b)); }
   const me = await A.userOf(env, req);
   if (p.startsWith('auth/') && isPost) {
     const w = p.slice(5); if (w === 'logout') return json({ ok: true }, 200, await A.close(env, req)); await limit(env, 'auth', req);

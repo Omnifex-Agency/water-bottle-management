@@ -1,20 +1,31 @@
 import { db, fail, uid, token, digits, sha, keyed, pinHash, same, now, today, text, phone, pin, int } from './lib.js';
 import { settingsOf } from './core.js';
+import { papersOf } from './papers.js';
+import { tell, says } from './notify.js';
 
 const LIFE = 90 * 864e5;
-export async function userOf(env, req) {
-  const m = /(?:^|;\s*)wj=([a-f0-9]{64})/.exec(req.headers.get('cookie') || '');
-  if (!m) return null;
-  return db(env).one('SELECT u.id,u.phone,u.name FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires>?', await sha(m[1]), now(env));
+// Each app keeps its own sign-in, so one phone can hold a vendor, a rider and a customer with different numbers.
+// 'wj' is the older sign-in that all apps shared. An app uses it until it gets its own. '0' means signed out of this app.
+const NAMES = { vendor: 'wj_v', customer: 'wj_c', rider: 'wj_r' };
+const cookieOf = (req, name) => new RegExp(`(?:^|;\\s*)${name}=([a-f0-9]{64}|0)(?:;|$)`).exec(req.headers.get('cookie') || '')?.[1];
+const tokenOf = (req, app) => { const t = (NAMES[app] && cookieOf(req, NAMES[app])) || cookieOf(req, 'wj'); return t === '0' ? null : t; };
+const ownerOf = async (env, t) => (t ? db(env).one('SELECT u.id,u.phone,u.name FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires>?', await sha(t), now(env)) : null);
+export const appOf = (req) => { const a = req.headers.get('x-for'); return Object.hasOwn(NAMES, a) ? a : null; };
+export const userOf = (env, req) => ownerOf(env, tokenOf(req, env.app));
+// Every person signed in on this phone, in any app. 'but' leaves one app out.
+export async function everyone(env, req, but) {
+  const ts = [...new Set(Object.keys(NAMES).filter((a) => a !== but).map((a) => tokenOf(req, a)).filter(Boolean))], us = await Promise.all(ts.map((t) => ownerOf(env, t)));
+  return [...new Set(us.filter(Boolean).map((u) => u.id))];
 }
 async function open(env, userId) {
   const t = token();
   await db(env).batch([db(env).q('DELETE FROM sessions WHERE expires<?', now(env)), db(env).q('INSERT INTO sessions(token_hash,user_id,expires) VALUES(?,?,?)', await sha(t), userId, now(env) + LIFE)]);
-  return `wj=${t}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${LIFE / 1000}`;
+  return `${NAMES[env.app] || 'wj'}=${t}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${LIFE / 1000}`;
 }
 export async function close(env, req) {
-  const m = /(?:^|;\s*)wj=([a-f0-9]{64})/.exec(req.headers.get('cookie') || '');
-  if (m) await db(env).run('DELETE FROM sessions WHERE token_hash=?', await sha(m[1]));
+  const own = NAMES[env.app], t = own ? cookieOf(req, own) : cookieOf(req, 'wj');
+  if (t && t !== '0') await db(env).run('DELETE FROM sessions WHERE token_hash=?', await sha(t));
+  if (own) return `${own}=0; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${LIFE / 1000}`;
   return 'wj=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0';
 }
 async function check(env, u, p) {
@@ -76,7 +87,7 @@ export async function joinVendor(env, me, b) {
   const { user, cookie } = await getOrMake(env, me, b, name);
   if (old) return { cookie, id: old.id };
   const id = uid();
-  await D.run('INSERT INTO customers(id,vendor_id,user_id,name,phone,created,leave_ok) VALUES(?,?,?,?,?,?,?)', id, v.id, user.id, name, user.phone, now(env), settingsOf(v).leave ? 1 : 0);
+  await D.run('INSERT INTO customers(id,vendor_id,user_id,name,phone,created,leave_ok) VALUES(?,?,?,?,?,?,?)', id, v.id, user.id, name, user.phone, now(env), settingsOf(v).leave ? 1 : 0); await tell(env, says.joined(v, name));
   return { cookie, id };
 }
 export async function resetPin(env, b) {
@@ -94,5 +105,6 @@ export async function roles(env, u) {
   const D = db(env);
   const [v, c, r] = await Promise.all([D.one('SELECT id,name,status,reason,code FROM vendors WHERE owner_id=?', u.id),
     D.all('SELECT c.id, v.name vendor, v.status FROM customers c JOIN vendors v ON v.id=c.vendor_id WHERE c.user_id=?', u.id), D.all('SELECT r.id, v.name vendor FROM riders r JOIN vendors v ON v.id=r.vendor_id WHERE r.user_id=? AND r.active=1', u.id)]);
+  if (v) v.docs = await papersOf(env, v.id);
   return { user: u, vendor: v, customers: c, riders: r, today: today(env) };
 }

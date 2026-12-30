@@ -5,7 +5,7 @@ const P = 'blue jar 2027 pune';
 test('admins have their own login, and nothing else opens the admin site', async () => {
   const T = await start('2027-01-01', 10); try {
     const v = T.app(), a = T.app(), K = T.env.ADMIN_KEY, bad = async (x, p, b, s) => assert.equal((await x.try('POST', 'admin/' + p, b)).status, s, p + JSON.stringify(b)), list = async (x) => (await x.try('GET', 'admin/list')).status;
-    await v.post('auth/apply', { phone: '9800000001', pin: '482913', name: 'Asha', business: 'ABC Water', city: 'Pune', size: 100, agree: true });
+    await v.post('auth/apply', { phone: '9800000001', pin: '482913', name: 'Asha', business: 'ABC Water', city: 'Pune', size: 100, agree: true }); await T.papers('9800000001');
     assert.equal(await list(a), 401); assert.equal(await list(v), 401); await bad(a, 'login', { phone: '9800000001', password: '482913' }, 401);
     const me = { phone: '9800000050', name: 'Owner', password: P };
     await bad(a, 'setup', { ...me, key: 'wrong' }, 401); await bad(a, 'setup', me, 401); await bad(a, 'setup', { ...me, key: K, password: 'short' }, 400); await bad(a, 'setup', { ...me, key: K, password: '1234567890' }, 400);

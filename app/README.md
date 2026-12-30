@@ -38,6 +38,14 @@ When you change a file in `public/`, also change `NAME` in `public/sw.js`, so ph
 - An admin adds others under **Admins**. Each new person gets an 8 number code that works for 24 hours, and chooses their own password.
 - Five wrong passwords lock that login for 15 minutes. Removing an admin signs them out at once.
 
+## Licences
+
+A vendor sends the number and a photo of two licences, FSSAI and municipal, in the vendor app. The server refuses to approve a vendor until both are there. Only admins can open the photos. Refusing a vendor deletes them. The app does not check that a licence is real: an admin must do that.
+
+## One phone, many apps
+
+Each app keeps its own sign-in (`wj_v`, `wj_c`, `wj_r`), so one phone can be a vendor, a rider and a customer with different numbers. Open screens look for changes every 30 seconds, when the app comes to the front, and when an alert arrives.
+
 ## Two kinds of jar
 
 - A vendor starts selling cold jars by setting **Price per cold jar** in Settings. Until then the apps show nothing about cold jars.

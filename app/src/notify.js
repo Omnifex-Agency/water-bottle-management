@@ -26,7 +26,7 @@ export async function send(env, users) {
   const rows = users ? await D.all(`SELECT DISTINCT user_id FROM notices WHERE pushed=0 AND at>? AND user_id IN (${users.map(() => '?')})`, fresh, ...users) : await D.all('SELECT DISTINCT user_id FROM notices WHERE pushed=0 AND at>? LIMIT 20', fresh);
   if (!rows.length) { if (!users) await D.run('UPDATE notices SET pushed=1 WHERE pushed=0 AND at<=?', fresh); return 0; }
   const ids = rows.map((r) => r.user_id), marks = ids.map(() => '?');
-  const subs = await D.all(`SELECT id,endpoint FROM push_subs WHERE user_id IN (${marks}) ORDER BY at DESC LIMIT 40`, ...ids);
+  const subs = await D.all(`SELECT DISTINCT endpoint FROM push_subs WHERE user_id IN (${marks}) LIMIT 40`, ...ids);
   await D.run(`UPDATE notices SET pushed=1 WHERE pushed=0 AND user_id IN (${marks})`, ...ids);
   if (!subs.length) return 0;
   const key = await crypto.subtle.importKey('jwk', { kty: 'EC', crv: 'P-256', d: k.d, x: k.x, y: k.y }, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']), enc = new TextEncoder(), pass = new Map(), gone = [];
@@ -35,9 +35,9 @@ export async function send(env, users) {
     pass.set(o, `vapid t=${body}.${b64(await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, key, enc.encode(body)))}, k=${k.pub}`);
   }
   await Promise.all(subs.map(async (s) => {
-    try { const r = await (env.FETCH || fetch)(s.endpoint, { method: 'POST', headers: { authorization: pass.get(new URL(s.endpoint).origin), ttl: '86400', urgency: 'high', 'content-length': '0' } }); if (r.status === 404 || r.status === 410) gone.push(s.id); else if (r.status >= 400) console.error('push', r.status); await r.body?.cancel(); } catch (e) { console.error('push', e.message); }
+    try { const r = await (env.FETCH || fetch)(s.endpoint, { method: 'POST', headers: { authorization: pass.get(new URL(s.endpoint).origin), ttl: '86400', urgency: 'high', 'content-length': '0' } }); if (r.status === 404 || r.status === 410) gone.push(s.endpoint); else if (r.status >= 400) console.error('push', r.status); await r.body?.cancel(); } catch (e) { console.error('push', e.message); }
   }));
-  if (gone.length) await D.run(`DELETE FROM push_subs WHERE id IN (${gone.map(() => '?')})`, ...gone);
+  if (gone.length) await D.run(`DELETE FROM push_subs WHERE endpoint IN (${gone.map(() => '?')})`, ...gone);
   return subs.length;
 }
 // Only the real push services of browsers. The server never calls any other address.
@@ -50,24 +50,31 @@ export const post = {
   async 'notices/seen'(env, me, b) { await db(env).run('UPDATE notices SET seen=1 WHERE user_id=? AND app=? AND seen=0 AND id<=?', me.id, String(b.app), Number(b.id) || 0); return {}; },
   async 'push/on'(env, me, b) {
     const e = text(b.endpoint, 'endpoint', 1000), D = db(env); let u; try { u = new URL(e); } catch { fail('bad_endpoint', 'Alerts do not work on this phone'); } if (u.protocol !== 'https:' || u.port || !HOSTS.test(u.hostname)) fail('bad_endpoint', 'Alerts do not work on this phone');
-    const id = await sha(e), lang = b.lang === 'hi' ? 'hi' : 'en', last = (await D.one('SELECT COALESCE(MAX(id),0) n FROM notices WHERE user_id=?', me.id)).n;
-    await D.batch([D.q('INSERT INTO push_subs(id,user_id,endpoint,lang,last_id,at) VALUES(?1,?2,?3,?4,?5,?6) ON CONFLICT(id) DO UPDATE SET last_id=CASE WHEN user_id=?2 THEN last_id ELSE ?5 END, user_id=?2, lang=?4, at=?6', id, me.id, e, lang, last, now(env)), D.q('DELETE FROM push_subs WHERE user_id=?1 AND id NOT IN (SELECT id FROM push_subs WHERE user_id=?1 ORDER BY at DESC LIMIT 5)', me.id)]);
+    const id = await sha(`${e}|${me.id}`), here = [me.id, ...(await env.everyone())], lang = b.lang === 'hi' ? 'hi' : 'en', last = (await D.one('SELECT COALESCE(MAX(id),0) n FROM notices WHERE user_id=?', me.id)).n;
+    await D.batch([D.q('INSERT INTO push_subs(id,user_id,endpoint,lang,last_id,at) VALUES(?1,?2,?3,?4,?5,?6) ON CONFLICT(id) DO UPDATE SET lang=?4, at=?6', id, me.id, e, lang, last, now(env)), D.q('DELETE FROM push_subs WHERE user_id=?1 AND id NOT IN (SELECT id FROM push_subs WHERE user_id=?1 ORDER BY at DESC LIMIT 5)', me.id),
+      D.q('DELETE FROM push_subs WHERE endpoint=? AND id<>? AND (user_id=? OR user_id NOT IN (' + here.map(() => '?') + '))', e, id, me.id, ...here)]);
     return { id };
   },
-  async 'push/off'(env, me, b) { await db(env).run('DELETE FROM push_subs WHERE id=? AND user_id=?', await sha(String(b.endpoint)), me.id); return {}; },
-  // The phone asks this when an alert comes.
-  async 'push/new'(env, me, b) {
-    const D = db(env), s = await D.one('SELECT * FROM push_subs WHERE id=? AND user_id=?', await sha(String(b.endpoint)), me.id); if (!s) return { list: [] };
-    const l = await D.all('SELECT id,app,page,en,hi FROM notices WHERE user_id=? AND id>? AND at>? ORDER BY id DESC LIMIT 3', me.id, s.last_id, now(env) - 2 * 864e5);
-    if (l.length) await D.run('UPDATE push_subs SET last_id=MAX(last_id,?) WHERE id=?', l[0].id, s.id);
-    return { lang: s.lang, list: l.reverse().map((n) => ({ id: n.id, app: n.app, page: n.page, text: n[s.lang] })) };
-  },
+  // Signing out of one app. 'left' says how many people on this phone still want alerts.
+  async 'push/off'(env, me, b) { const D = db(env), e = String(b.endpoint), us = env.app ? await env.everyone(env.app) : []; if (!us.includes(me.id)) await D.run('DELETE FROM push_subs WHERE endpoint=? AND user_id=?', e, me.id); return { left: us.length ? (await D.one(`SELECT COUNT(*) n FROM push_subs WHERE endpoint=? AND user_id IN (${us.map(() => '?')})`, e, ...us)).n : 0 }; },
 };
+export async function fresh(env, us, b) {
+  const D = db(env), rows = await D.all(`SELECT * FROM push_subs WHERE endpoint=? AND user_id IN (${us.map(() => '?')})`, String(b.endpoint), ...us), all = [];
+  for (const s of rows) {
+    const l = await D.all('SELECT id,app,page,en,hi FROM notices WHERE user_id=? AND id>? AND at>? ORDER BY id DESC LIMIT 3', s.user_id, s.last_id, now(env) - 2 * 864e5);
+    if (l.length) { await D.run('UPDATE push_subs SET last_id=MAX(last_id,?) WHERE id=?', l[0].id, s.id); all.push(...l.map((n) => ({ id: n.id, app: n.app, page: n.page, text: n[s.lang] }))); }
+  }
+  return { lang: rows[0]?.lang ?? 'en', list: all.sort((a, z) => a.id - z.id) };
+}
 
 // What each notice says.
 const V = (v, page, en, hi) => ({ user: v.owner_id, app: 'vendor', page, en, hi }), C = (c, page, en, hi) => ({ user: c.user_id, app: 'customer', page, en, hi });
 const n2 = (n, c) => (c ? (n ? [`${n} normal + ${c} cold jars`, `${n} सादे + ${c} ठंडे जार`] : [`${c} cold ${c === 1 ? 'jar' : 'jars'}`, `${c} ठंडे जार`]) : [`${n} ${n === 1 ? 'jar' : 'jars'}`, `${n} जार`]);
 export const says = {
+  open: (v) => V(v, 'board', `${v.name} is approved. Your app is open now.`, `${v.name} को मंज़ूरी मिल गई। आपका ऐप अब खुला है।`),
+  stopped: (v, why) => V(v, 'board', `Your account is stopped: ${why}`, `आपका अकाउंट रोका गया है: ${why}`),
+  again: (v) => V(v, 'board', `${v.name} is open again.`, `${v.name} फिर से चालू है।`),
+  joined: (v, name) => V(v, 'people', `${name} joined with your code.`, `${name} आपके कोड से जुड़े।`),
   upi: (v, c, amount) => V(v, 'money', `${c.name} says they paid ${rs(amount)}. Check your bank.`, `${c.name} ने बताया: ${rs(amount)} दे दिए। बैंक में देखें।`),
   plan: (v, c, q, auto) => { const j = n2(q.qty, q.c_qty); return V(v, auto ? 'people' : 'inbox', `${c.name} ${auto ? 'started a' : 'asks for a'} plan: ${j[0]}.`, `${c.name} ${auto ? 'ने प्लान शुरू किया' : 'को प्लान चाहिए'}: ${j[1]}।`); },
   want: (v, c, q, d) => { const j = n2(q.qty, q.c_qty); return V(v, 'inbox', `${c.name} asks for ${j[0]}${d ? ` on ${dm(d)[0]}` : ' each time'}.`, `${c.name} को ${d ? dm(d)[1] + ' को ' : 'हर बार '}${j[1]} चाहिए।`); },
