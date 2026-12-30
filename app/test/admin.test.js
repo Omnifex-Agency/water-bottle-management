@@ -23,5 +23,7 @@ test('admins have their own login, and nothing else opens the admin site', async
     await a.post('admin/logout'); assert.equal(await list(a), 401); await a.post('admin/login', me); assert.equal(await list(a), 200);
     const g = T.app(); for (let i = 0; i < 5; i++) await bad(g, 'login', { ...me, password: 'wrong wrong ' + i }, 401); await bad(g, 'login', me, 429); T.at('2027-01-02', 12); await g.post('admin/login', me);
     await T.app().post('admin/setup', { ...me, password: 'a new long password', key: K }); assert.equal(await list(a), 401); await bad(a, 'login', me, 401); await a.post('admin/login', { ...me, password: 'a new long password' }); T.at('2027-02-05', 10); assert.equal(await list(a), 401);
+    // A user name works like a mobile number, in small or big letters. Easy passwords do not.
+    const n = T.app(), un = { phone: 'Admin', name: 'Admin', password: P }, c3 = (await a.try('POST', 'admin/add', un, { 'x-admin-key': K })).code; await bad(n, 'setup', { ...un, key: c3, password: 'admin12345' }, 400); await n.post('admin/setup', { ...un, key: c3 }); await T.app().post('admin/login', { phone: ' admin ', password: P }); await bad(T.app(), 'login', { phone: 'ad min', password: P }, 400);
   } finally { await T.stop(); }
 });

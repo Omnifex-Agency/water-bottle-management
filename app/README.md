@@ -7,7 +7,7 @@ One Cloudflare Worker serves everything:
 | `/` | Website: get the apps, vendor join form |
 | `/customer/`, `/vendor/`, `/rider/` | The three apps. Each one installs on the phone with its own icon |
 | `/j/CODE` | A vendor's own page, for new customers |
-| `/admin/` | Our page: approve and stop vendors, PIN reset codes, admin users, history. Each admin has a mobile number and password |
+| `/admin/` | Our page: approve and stop vendors, PIN reset codes, admin users, history. Each admin has a user name (or mobile number) and password |
 | `/api/` | The server |
 
 ## Run it on a computer
