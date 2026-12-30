@@ -1,4 +1,5 @@
-import { Fail, fail, db, now, today, digits, keyed, phone, text, same, addDays, monthStart } from './lib.js';
+import { Fail, fail, db, now, phone } from './lib.js';
+import { admin } from './admin.js';
 import * as A from './auth.js';
 import * as V from './vendor.js';
 import * as C from './customer.js';
@@ -10,19 +11,10 @@ import { tick } from './clock.js';
 const json = (o, status = 200, cookie) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', ...(cookie ? { 'set-cookie': cookie } : {}) } });
 async function limit(env, name, req) { if (env.AUTH_LIMIT && !(await env.AUTH_LIMIT.limit({ key: `${name}:${req.headers.get('cf-connecting-ip') || 'x'}` })).success) fail('slow', 'Too many tries. Wait one minute', 429); }
 
-async function admin(env, req, path, b) {
-  const D = db(env), day = today(env); await limit(env, 'admin', req);
-  if (!env.ADMIN_KEY || env.ADMIN_KEY.length < 24 || !same(await keyed(env, 'a' + (req.headers.get('x-admin-key') || '')), await keyed(env, 'a' + env.ADMIN_KEY))) fail('admin', 'Wrong admin key', 401);
-  if (path === 'list') return { vendors: await D.all(`SELECT v.id,v.name,v.city,v.phone,v.size,v.code,v.status,v.reason,v.created,u.name owner,(SELECT COUNT(*) FROM customers c WHERE c.vendor_id=v.id) customers,(SELECT COUNT(*) FROM riders r WHERE r.vendor_id=v.id AND active=1) riders,(SELECT MAX(date) FROM deliveries d WHERE d.vendor_id=v.id AND d.given>0) last,(SELECT COALESCE(SUM(given),0) FROM deliveries d WHERE d.vendor_id=v.id AND d.date>=?) jars FROM vendors v JOIN users u ON u.id=v.owner_id ORDER BY v.created DESC LIMIT 500`, monthStart(day)), deletions: await D.all('SELECT * FROM deletion_requests WHERE done=0 ORDER BY id'), today: day, week: addDays(day, -7), two: addDays(day, -14) };
-  if (path === 'vendor') { const v = await D.one('SELECT * FROM vendors WHERE id=?', String(b.id)), to = { approve: ['Applied', 'Active'], refuse: ['Applied', 'Closed'], suspend: ['Active', 'Suspended'], resume: ['Suspended', 'Active'], close: ['Suspended', 'Closed'] }[b.action]; if (!v || !to || v.status !== to[0]) fail('state', 'This vendor has already changed', 409); await D.run('UPDATE vendors SET status=?, reason=?, active_from=COALESCE(active_from,?) WHERE id=?', to[1], to[1] === 'Active' ? null : text(b.reason, 'reason', 200), to[1] === 'Active' ? now(env) : null, v.id); return {}; }
-  if (path === 'reset') { const u = await D.one('SELECT id FROM users WHERE phone=?', phone(b.phone)); if (!u) fail('not_found', 'No login with this number', 404); const code = digits(8); await D.run('UPDATE users SET reset_hash=? WHERE id=?', `${now(env) + 864e5}:${await keyed(env, `rst:${u.id}:${code}`)}`, u.id); return { code }; }
-  if (path === 'deletion') { await D.run('UPDATE deletion_requests SET done=1 WHERE id=?', Number(b.id)); return {}; }
-  return fail('not_found', 'Not found', 404);
-}
 async function api(req, env, url) {
   const p = url.pathname.slice(5), isPost = req.method === 'POST'; let b = {};
   if (isPost) { if (req.headers.get('x-app') !== '1') fail('bad_request', 'Bad request', 403); const raw = await req.text(); if (raw.length > 60000) fail('too_big', 'Too much data', 413); try { b = JSON.parse(raw || '{}'); } catch { fail('bad_json', 'Bad request'); } if (!b || typeof b !== 'object' || Array.isArray(b)) fail('bad_json', 'Bad request'); } else if (req.method !== 'GET') fail('method', 'Not allowed', 405);
-  if (p.startsWith('admin/') && (isPost || p === 'admin/list')) return json(await admin(env, req, p.slice(6), b));
+  if (p.startsWith('admin/') && (isPost || p === 'admin/list')) { const r = await admin(env, req, p.slice(6), b, () => limit(env, 'admin', req)); return json(r.body, 200, r.cookie); }
   if (p === 'shop' && !isPost) { const v = await db(env).one(`SELECT name,city,code,phone,settings FROM vendors WHERE code=? AND status='Active'`, String(url.searchParams.get('code') || '').toUpperCase()); if (!v) fail('no_vendor', 'Code not found. Ask your vendor', 404); return json({ name: v.name, city: v.city, code: v.code, phone: JSON.parse(v.settings).whatsapp === false ? null : v.phone }); }
   if (p === 'delete-request' && isPost) { await limit(env, 'del', req); await db(env).run('INSERT INTO deletion_requests(phone,at) VALUES(?,?)', phone(b.phone), now(env)); return json({ ok: true }); }
   const me = await A.userOf(env, req);

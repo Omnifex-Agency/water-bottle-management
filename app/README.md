@@ -7,7 +7,7 @@ One Cloudflare Worker serves everything:
 | `/` | Website: get the apps, vendor join form |
 | `/customer/`, `/vendor/`, `/rider/` | The three apps. Each one installs on the phone with its own icon |
 | `/j/CODE` | A vendor's own page, for new customers |
-| `/admin/` | Our page: approve vendors, make PIN reset codes. Needs the admin key |
+| `/admin/` | Our page: approve and stop vendors, PIN reset codes, admin users, history. Each admin has a mobile number and password |
 | `/api/` | The server |
 
 ## Run it on a computer
@@ -31,6 +31,12 @@ Run the tests with `npm test`.
 - `test/`: tests that play full days and months through the server.
 
 When you change a file in `public/`, also change `NAME` in `public/sw.js`, so phones drop the old copy.
+
+## Admin users
+
+- The first admin opens `/admin/`, taps **First time here, or forgot password**, and uses the `ADMIN_KEY`. The same step sets a new password later.
+- An admin adds others under **Admins**. Each new person gets an 8 number code that works for 24 hours, and chooses their own password.
+- Five wrong passwords lock that login for 15 minutes. Removing an admin signs them out at once.
 
 ## Two kinds of jar
 
