@@ -37,7 +37,7 @@ export const get = {
     const D = db(env), c = await own(env, v, 'customers', q.get('id'));
     const [h, m, ds, ps, lost, t] = await Promise.all([K.holding(env, c.id), K.money(env, c.id), D.all('SELECT * FROM deliveries WHERE customer_id=? AND date<=? ORDER BY date DESC, done_at DESC LIMIT 60', c.id, addDays(today(env), 7)), D.all('SELECT * FROM payments WHERE customer_id=? ORDER BY at DESC LIMIT 40', c.id), D.all('SELECT * FROM lost_jars WHERE customer_id=? ORDER BY id DESC LIMIT 20', c.id), K.termsOf(env, v.id)]);
     delete c.invite_hash;
-    return { customer: { ...c, app: !!c.user_id }, ...h, money: m, deliveries: ds, payments: ps, lost, price: K.priceFor(c, t, today(env)), lostCharge: t.on('lostCharge', today(env)) ?? 0, coldPrice: K.coldPriceFor(c, t, today(env)), coldLostCharge: t.on('coldLostCharge', today(env)) ?? 0, cold: K.coldOn(K.settingsOf(v), t, today(env)) };
+    return { depositLeft: await K.depositLeft(env, c, h.deposit), depositRate: K.depositFor(t, today(env), c.qty, c.c_qty), customer: { ...c, app: !!c.user_id }, ...h, money: m, deliveries: ds, payments: ps, lost, price: K.priceFor(c, t, today(env)), lostCharge: t.on('lostCharge', today(env)) ?? 0, coldPrice: K.coldPriceFor(c, t, today(env)), coldLostCharge: t.on('coldLostCharge', today(env)) ?? 0, cold: K.coldOn(K.settingsOf(v), t, today(env)) };
   },
   async riders(env, v) {
     const [l, m] = await Promise.all([db(env).all('SELECT id,name,phone,capacity,active,user_id IS NOT NULL app FROM riders WHERE vendor_id=? ORDER BY active DESC, name', v.id), B.riderMoney(env, v.id)]), M = new Map(m.map((r) => [r.id, r]));
@@ -50,7 +50,9 @@ export const get = {
       D.all('SELECT id,name,capacity FROM riders WHERE vendor_id=? AND active=1 ORDER BY name', v.id),
       D.all(`SELECT r.*, COALESCE((SELECT SUM(amount) FROM payments p WHERE p.run_id=r.id AND p.method='cash' AND p.status='Confirmed'),0) cash, COALESCE((SELECT SUM(given) FROM deliveries x WHERE x.run_id=r.id),0) given, COALESCE((SELECT SUM(taken+other) FROM deliveries x WHERE x.run_id=r.id),0) taken, COALESCE((SELECT SUM(c_given) FROM deliveries x WHERE x.run_id=r.id),0) c_given, COALESCE((SELECT SUM(c_taken) FROM deliveries x WHERE x.run_id=r.id),0) c_taken FROM runs r WHERE r.vendor_id=? AND (r.date=? OR (r.status<>'Closed' AND r.date<?))`, v.id, d, today(env)),
       D.all(`SELECT DISTINCT date FROM deliveries WHERE vendor_id=? AND status IN ('Scheduled','Out for delivery','Out for pickup') AND date<? ORDER BY date LIMIT 5`, v.id, today(env))]);
-    return { date: d, today: today(env), locked: !K.canChange(env, s, d), deliveries: ds, riders, runs, late: late.map((x) => x.date), full: v.jars_full, c_full: v.c_full, cold: await sells(env, v) };
+    // Orders that still wait for a yes are not deliveries yet, but the vendor looks for them here.
+    const [inbox, asked, later] = await Promise.all([get.inbox(env, v), D.all(`SELECT id,event,date,qty,c_qty FROM orders WHERE vendor_id=? AND status='Requested' ORDER BY date`, v.id), D.all(`SELECT date, COUNT(*) n, SUM(qty) qty, SUM(c_qty) c_qty FROM deliveries WHERE vendor_id=? AND kind IN ('extra','event') AND status='Scheduled' AND date>? GROUP BY date ORDER BY date LIMIT 8`, v.id, addDays(today(env), 2))]);
+    return { waiting: { plans: inbox.plans, requests: inbox.requests, orders: asked }, later, date: d, today: today(env), locked: !K.canChange(env, s, d), deliveries: ds, riders, runs, late: late.map((x) => x.date), full: v.jars_full, c_full: v.c_full, cold: await sells(env, v) };
   },
   async stock(env, v) { return { cold: await sells(env, v), stock: await K.stock(env, v), log: await db(env).all('SELECT * FROM stock_log WHERE vendor_id=? ORDER BY id DESC LIMIT 30', v.id) }; },
   async money(env, v) {
@@ -113,6 +115,11 @@ export const post = {
     return {};
   },
   async profile(env, v, b) { await db(env).run('UPDATE vendors SET name=?, city=? WHERE id=?', text(b.name, 'business name', 60), text(b.city, 'city', 60), v.id); return {}; },
+  // How much deposit this customer should give in all. Needed when the deposit price was set after they joined.
+  async 'customer/deposit'(env, v, b) {
+    const c = await own(env, v, 'customers', b.id), n = int(b.amount, 'deposit', 0, 1e9); if (c.plan !== 'Active') fail('state', 'This plan is not active', 409);
+    await db(env).run('UPDATE customers SET deposit_due=? WHERE id=?', n, c.id); const left = await K.depositLeft(env, { ...c, deposit_due: n }, (await K.holding(env, c.id)).deposit); if (left) await tell(env, says.askDeposit(v, c, left)); return { left };
+  },
   async 'customer/add'(env, v, b) {
     const D = db(env), x = boxes(b), ph = phone(b.phone), day = today(env), id = uid(), s = K.settingsOf(v), t = await K.termsOf(env, v.id), cold = K.coldOn(s, t, day), plan = b.qty || b.c_qty ? planBoxes(env, b, s, cold) : null, jars = int(b.jars ?? 0, 'jars they have', 0, 1000), cjars = int(b.c_jars ?? 0, 'cold jars they have', 0, 1000), due = int(b.due ?? 0, 'money they owe', 0, 1e9), dep = int(b.deposit ?? 0, 'deposit', 0, 1e9);
     if (await D.one('SELECT id FROM customers WHERE vendor_id=? AND phone=?', v.id, ph)) fail('exists', 'This number is already your customer', 409);

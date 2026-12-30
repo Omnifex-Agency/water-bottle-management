@@ -75,6 +75,8 @@ export const says = {
   stopped: (v, why) => V(v, 'board', `Your account is stopped: ${why}`, `आपका अकाउंट रोका गया है: ${why}`),
   again: (v) => V(v, 'board', `${v.name} is open again.`, `${v.name} फिर से चालू है।`),
   joined: (v, name) => V(v, 'people', `${name} joined with your code.`, `${name} आपके कोड से जुड़े।`),
+  paid: (v, c, amount, kind) => V(v, kind === 'deposit' ? 'people' : 'money', `${c.name} paid ${rs(amount)}${kind === 'deposit' ? ' deposit' : ''} online (test).`, `${c.name} ने ${rs(amount)}${kind === 'deposit' ? ' जमा राशि' : ''} ऑनलाइन दिए (टेस्ट)।`),
+  askDeposit: (v, c, amount) => C(c, 'home', `${v.name} asks for a deposit of ${rs(amount)}.`, `${v.name} ने ${rs(amount)} जमा राशि माँगी है।`),
   upi: (v, c, amount) => V(v, 'money', `${c.name} says they paid ${rs(amount)}. Check your bank.`, `${c.name} ने बताया: ${rs(amount)} दे दिए। बैंक में देखें।`),
   plan: (v, c, q, auto) => { const j = n2(q.qty, q.c_qty); return V(v, auto ? 'people' : 'inbox', `${c.name} ${auto ? 'started a' : 'asks for a'} plan: ${j[0]}.`, `${c.name} ${auto ? 'ने प्लान शुरू किया' : 'को प्लान चाहिए'}: ${j[1]}।`); },
   want: (v, c, q, d) => { const j = n2(q.qty, q.c_qty); return V(v, 'inbox', `${c.name} asks for ${j[0]}${d ? ` on ${dm(d)[0]}` : ' each time'}.`, `${c.name} को ${d ? dm(d)[1] + ' को ' : 'हर बार '}${j[1]} चाहिए।`); },

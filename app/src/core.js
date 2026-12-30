@@ -24,6 +24,8 @@ export const coldPriceFor = (c, t, d) => c.c_own_price ?? t.on('coldPrice', d) ?
 // A vendor sells cold jars once a cold price is set and the setting is on.
 export const coldOn = (s, t, d) => !!s.cold && t.on('coldPrice', d) != null;
 export const depositFor = (t, d, qty, cold) => (t.on('deposit', d) ?? 0) * qty + (t.on('coldDeposit', d) ?? 0) * cold;
+// The deposit a customer still has to give for their plan. Money the vendor is checking now counts as given.
+export async function depositLeft(env, c, held) { if (c.plan !== 'Active') return 0; const p = await db(env).one(`SELECT COALESCE(SUM(amount),0) n FROM payments WHERE customer_id=? AND order_id IS NULL AND kind='deposit' AND status='Being checked'`, c.id); return Math.max(0, c.deposit_due - held - p.n); }
 export const floorFor = (c, t, s, d) => (!c.lift && c.floor >= s.floorFrom ? t.on('floorCharge', d) ?? 0 : 0);
 export const canChange = (env, s, d) => now(env) < at(s.cutoffDay === 'before' ? addDays(d, -1) : d, s.cutoffHour);
 export const DONE = ['Delivered', 'Partly delivered', 'Collected', 'Partly collected'];

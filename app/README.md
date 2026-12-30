@@ -46,6 +46,10 @@ A vendor sends the number and a photo of two licences, FSSAI and municipal, in t
 
 Each app keeps its own sign-in (`wj_v`, `wj_c`, `wj_r`), so one phone can be a vendor, a rider and a customer with different numbers. Open screens look for changes every 30 seconds, when the app comes to the front, and when an alert arrives.
 
+## Sandbox payments
+
+While `DEMO` is `"1"`, the customer app has a pretend payment page: pick UPI, card or net banking, then choose if the bank says yes or no. A yes is written at once as a paid payment with a reference that starts with `TEST`. No payment company is called and no money moves. With `DEMO` set to `"0"` the server refuses it. Delete the test payments (`ref LIKE 'TEST%' OR ref LIKE 'DEMO%'`) before real vendors start.
+
 ## Two kinds of jar
 
 - A vendor starts selling cold jars by setting **Price per cold jar** in Settings. Until then the apps show nothing about cold jars.

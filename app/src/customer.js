@@ -1,6 +1,6 @@
 import { db, fail, uid, now, today, addDays, daysBetween, text, optText, int, oneOf, date, phone, monthStart } from './lib.js';
 import * as K from './core.js';
-import { planBoxes, planAct, cancelOrder, two, hasPrice } from './vendor.js';
+import { planBoxes, planAct, cancelOrder, two, hasPrice, confirmIfPaid } from './vendor.js';
 import { tell, says } from './notify.js';
 
 export async function load(env, me, id) {
@@ -19,16 +19,23 @@ export async function board(env, { c, v }) {
     D.all('SELECT id,kind,method,amount,status,ref,ack,date,order_id FROM payments WHERE customer_id=? ORDER BY at DESC LIMIT 30', c.id), D.all('SELECT * FROM requests WHERE customer_id=? ORDER BY at DESC LIMIT 10', c.id),
     D.all('SELECT * FROM orders WHERE customer_id=? ORDER BY created DESC LIMIT 10', c.id), D.all('SELECT delivery_id,status,reason,given,taken,c_given,c_taken FROM disputes WHERE customer_id=?', c.id),
     D.one(`SELECT COALESCE(SUM(given),0) n, COALESCE(SUM(c_given),0) c, COALESCE(SUM(amount),0) amount FROM deliveries WHERE customer_id=? AND bill_id IS NULL AND kind IN ('plan','extra') AND status IN ('Delivered','Partly delivered')`, c.id), D.all('SELECT n,c_n,charge,date FROM lost_jars WHERE customer_id=? ORDER BY id DESC LIMIT 10', c.id)]);
-  const om = await K.ordersMoney(env, v.id, os), next = ds.find((d) => d.date >= day && ['plan', 'extra', 'pickup'].includes(d.kind) && ['Scheduled', 'Skipped', 'Out for delivery', 'Out for pickup'].includes(d.status) && (d.status !== 'Skipped' || K.canChange(env, s, d.date)));
+  const depositLeft = await K.depositLeft(env, c, h.deposit), om = await K.ordersMoney(env, v.id, os), next = ds.find((d) => d.date >= day && ['plan', 'extra', 'pickup'].includes(d.kind) && ['Scheduled', 'Skipped', 'Out for delivery', 'Out for pickup'].includes(d.status) && (d.status !== 'Skipped' || K.canChange(env, s, d.date)));
   const pub = ({ upiId, payWhen, ways, slots, cutoffHour, cutoffDay, leave, disputeDays, extra, bigMin, refund, noticeDays, proof, changeRule, changeTimes, floorFrom }) => ({ upiId, payWhen, ways, slots, cutoffHour, cutoffDay, leave, disputeDays, extra, bigMin, refund, noticeDays, proof, changeRule, changeTimes, floorFrom });
   return { today: day, vendor: { name: v.name, phone: v.phone, status: v.status, code: v.code }, rules: pub(s), terms: { price: K.priceFor(c, t, day), deposit: t.on('deposit', day) ?? 0, lostCharge: t.on('lostCharge', day) ?? 0, floorCharge: K.floorFor(c, t, s, day), coldPrice: K.coldPriceFor(c, t, day), coldDeposit: t.on('coldDeposit', day) ?? 0, coldLostCharge: t.on('coldLostCharge', day) ?? 0 }, cold: K.coldOn(s, t, day),
     coming: t.rows.filter((r) => r.from_date > day && !(r.key === 'price' && c.own_price != null) && !(r.key === 'coldPrice' && c.c_own_price != null) && (s.cold || !r.key.startsWith('cold'))), payWhen: K.payWhen(c, s),
     customer: { id: c.id, name: c.name, phone: c.phone, address: c.address, landmark: c.landmark, floor: c.floor, lift: c.lift, leave_ok: c.leave_ok, qty: c.qty, c_qty: c.c_qty, days: c.days, slot: c.slot, plan: c.plan, plan_reason: c.plan_reason, start_date: c.start_date, pause_from: c.pause_from, pause_to: c.pause_to },
-    ...h, money: m, unbilled: un, deliveries: ds.map((d) => ({ ...d, code: ['Scheduled', 'Out for delivery'].includes(d.status) ? d.code : null })), next: next ? { ...next, canChange: next.kind === 'plan' && K.canChange(env, s, next.date) } : null,
+    ...h, depositLeft, money: m, unbilled: un, deliveries: ds.map((d) => ({ ...d, code: ['Scheduled', 'Out for delivery'].includes(d.status) ? d.code : null })), next: next ? { ...next, canChange: next.kind === 'plan' && K.canChange(env, s, next.date) } : null,
     payments: ps, requests: reqs, disputes: dis, lost, orders: os.map((o) => ({ ...o, money: om.get(o.id) })) };
 }
 const mine = async (env, c, table, id) => (await db(env).one(`SELECT * FROM ${table} WHERE id=? AND customer_id=?`, String(id), c.id)) || fail('not_found', 'Not found', 404);
 
+// What a payment is for: an event order, the deposit of the plan, or water.
+async function payFor(env, c, b) {
+  const o = b.order ? await mine(env, c, 'orders', b.order) : null, kind = b.kind === 'deposit' ? 'deposit' : 'water';
+  if (o && !(o.status === 'Confirmed' || (o.status === 'Quoted' && o.accepted))) fail('state', 'This order cannot be paid now', 409);
+  if (!o && kind === 'deposit' && b.amount > (await K.depositLeft(env, c, (await K.holding(env, c.id)).deposit))) fail('too_much', 'This is more than the deposit you have to give', 409);
+  return { o, kind };
+}
 export const post = {
   async profile(env, { c }, b) { await db(env).run('UPDATE customers SET name=?,address=?,landmark=?,floor=?,lift=?,leave_ok=? WHERE id=?', text(b.name, 'name', 60), text(b.address, 'address', 200), optText(b.landmark, 'landmark'), int(b.floor ?? 0, 'floor', 0, 100), b.lift ? 1 : 0, b.leave_ok ? 1 : 0, c.id); return {}; },
   async 'plan/ask'(env, { c, v }, b) {
@@ -59,9 +66,18 @@ export const post = {
     if (await D.one('SELECT id FROM disputes WHERE delivery_id=?', d.id)) fail('exists', 'You already reported this', 409);
     await D.run('INSERT INTO disputes(id,vendor_id,customer_id,delivery_id,given,taken,c_given,c_taken,note,at) VALUES(?,?,?,?,?,?,?,?,?,?)', uid(), v.id, c.id, d.id, int(b.given, 'full jars', 0, 500), int(b.taken, 'empty jars', 0, 500), int(b.c_given ?? d.c_given, 'full cold jars', 0, 500), int(b.c_taken ?? d.c_taken, 'empty cold jars', 0, 500), optText(b.note, 'note'), now(env)); await tell(env, says.wrong(v, c, d)); return {};
   },
+  // Sandbox: a pretend online payment, only while the whole service is a demo. It answers like a real payment company would, and the money is written at once.
+  async 'pay/test'(env, { c, v }, b) {
+    if (env.DEMO !== '1') fail('not_found', 'Not found', 404);
+    const D = db(env), way = oneOf(b.way, 'payment way', ['upi', 'card', 'netbanking']), ref = String(b.ref || ''), { o, kind } = await payFor(env, c, b), amount = int(b.amount, 'amount', 1, 1e9); if (!/^TEST[A-Z0-9]{8,20}$/.test(ref)) fail('bad_ref', 'Try again');
+    if (b.result !== 'ok') return { paid: false };
+    const x = await D.run(`INSERT INTO payments(id,vendor_id,customer_id,order_id,kind,method,amount,status,ref,note,date,at) SELECT ?1,?2,?3,?4,?5,?6,?7,'Confirmed',?8,'Test payment',?9,?10 WHERE NOT EXISTS (SELECT 1 FROM payments WHERE vendor_id=?2 AND ref=?8)`, uid(), v.id, c.id, o?.id ?? null, kind, way === 'upi' ? 'upi' : 'bank', amount, ref, today(env), now(env));
+    if (x.meta.changes) { if (kind === 'water' && c.promise) await D.run('UPDATE customers SET promise=NULL WHERE id=?', c.id); if (o) await confirmIfPaid(env, o.id); await tell(env, says.paid(v, c, amount, kind)); }
+    return { paid: true };
+  },
   async pay(env, { c, v }, b) {
-    const D = db(env), o = b.order ? await mine(env, c, 'orders', b.order) : null, ref = String(b.ref || '').trim(), kind = o && b.kind === 'deposit' ? 'deposit' : 'water', s = K.settingsOf(v); if (!/^[A-Za-z0-9]{6,30}$/.test(ref)) fail('bad_ref', 'Enter the reference number from your payment app'); const method = oneOf(b.method ?? 'upi', 'method', ['upi', 'bank']); if (!s.ways.includes(method)) fail('way', 'This vendor does not take this payment way', 409);
-    if (o && !(o.status === 'Confirmed' || (o.status === 'Quoted' && o.accepted))) fail('state', 'This order cannot be paid now', 409); if (await D.one(`SELECT id FROM payments WHERE vendor_id=? AND ref=? AND status<>'Not found'`, v.id, ref)) fail('ref_used', 'This reference number is already used', 409);
+    const D = db(env), ref = String(b.ref || '').trim(), { o, kind } = await payFor(env, c, b), s = K.settingsOf(v); if (!/^[A-Za-z0-9]{6,30}$/.test(ref)) fail('bad_ref', 'Enter the reference number from your payment app'); const method = oneOf(b.method ?? 'upi', 'method', ['upi', 'bank']); if (!s.ways.includes(method)) fail('way', 'This vendor does not take this payment way', 409);
+    if (await D.one(`SELECT id FROM payments WHERE vendor_id=? AND ref=? AND status<>'Not found'`, v.id, ref)) fail('ref_used', 'This reference number is already used', 409);
     await D.run(`INSERT INTO payments(id,vendor_id,customer_id,order_id,kind,method,amount,status,ref,date,at) VALUES(?,?,?,?,?,?,?,'Being checked',?,?,?)`, uid(), v.id, c.id, o?.id ?? null, kind, method, int(b.amount, 'amount', 1, 1e9), ref, today(env), now(env)); await tell(env, says.upi(v, c, b.amount)); return {};
   },
   async ack(env, { c }, b) { const p = await mine(env, c, 'payments', b.id); if (!['refund', 'deposit_refund'].includes(p.kind)) fail('state', 'Not a refund', 409); await db(env).run('UPDATE payments SET ack=? WHERE id=?', b.ok === true ? 'Received' : 'Not received', p.id); return {}; },
